@@ -1,0 +1,166 @@
+{
+  "status": "catalog verified; code not downloaded or installed",
+  "source": "https://github.com/trophyso/ui",
+  "license": "MIT (verify pinned revision and retain notices)",
+  "prerequisites": [
+    "React 18+",
+    "Tailwind CSS v4+",
+    "shadcn/ui setup"
+  ],
+  "theme_source_path": "apps/www/content/themes/trophy-minimal-theme.css",
+  "components": [
+    {
+      "slug": "streak-badge",
+      "phase": "T01",
+      "decision": "adopt",
+      "use": "Compact header streak",
+      "docs_url": "https://ui.trophy.so/docs/components/streak-badge",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/streak-badge",
+      "registry_url": "https://ui.trophy.so/streak-badge"
+    },
+    {
+      "slug": "points-badge",
+      "phase": "T01",
+      "decision": "adopt",
+      "use": "Daily or weekly XP label",
+      "docs_url": "https://ui.trophy.so/docs/components/points-badge",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/points-badge",
+      "registry_url": "https://ui.trophy.so/points-badge"
+    },
+    {
+      "slug": "streak-card",
+      "phase": "T01",
+      "decision": "adopt",
+      "use": "Compact recent consistency",
+      "docs_url": "https://ui.trophy.so/docs/components/streak-card",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/streak-card",
+      "registry_url": "https://ui.trophy.so/streak-card"
+    },
+    {
+      "slug": "leaderboard-rankings",
+      "phase": "T08",
+      "decision": "adopt",
+      "use": "Weekly and overall rank rows",
+      "docs_url": "https://ui.trophy.so/docs/components/leaderboard-rankings",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/leaderboard-rankings",
+      "registry_url": "https://ui.trophy.so/leaderboard-rankings"
+    },
+    {
+      "slug": "leaderboard-card",
+      "phase": "T08",
+      "decision": "optional",
+      "use": "Composed ranking card",
+      "docs_url": "https://ui.trophy.so/docs/components/leaderboard-card",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/leaderboard-card",
+      "registry_url": "https://ui.trophy.so/leaderboard-card"
+    },
+    {
+      "slug": "leaderboard-podium",
+      "phase": "T08",
+      "decision": "optional",
+      "use": "Top three after finalization",
+      "docs_url": "https://ui.trophy.so/docs/components/leaderboard-podium",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/leaderboard-podium",
+      "registry_url": "https://ui.trophy.so/leaderboard-podium"
+    },
+    {
+      "slug": "streak-calendar",
+      "phase": "T09",
+      "decision": "adopt",
+      "use": "Completion history",
+      "docs_url": "https://ui.trophy.so/docs/components/streak-calendar",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/streak-calendar",
+      "registry_url": "https://ui.trophy.so/streak-calendar"
+    },
+    {
+      "slug": "milestone-card",
+      "phase": "T09",
+      "decision": "adopt",
+      "use": "Next check-in",
+      "docs_url": "https://ui.trophy.so/docs/components/milestone-card",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/milestone-card",
+      "registry_url": "https://ui.trophy.so/milestone-card"
+    },
+    {
+      "slug": "milestone-list",
+      "phase": "T09",
+      "decision": "adopt",
+      "use": "Journey checkpoints",
+      "docs_url": "https://ui.trophy.so/docs/components/milestone-list",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/milestone-list",
+      "registry_url": "https://ui.trophy.so/milestone-list"
+    },
+    {
+      "slug": "milestone-badge",
+      "phase": "T09",
+      "decision": "optional",
+      "use": "Achievement indicator",
+      "docs_url": "https://ui.trophy.so/docs/components/milestone-badge",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/milestone-badge",
+      "registry_url": "https://ui.trophy.so/milestone-badge"
+    },
+    {
+      "slug": "milestone-grid",
+      "phase": "T09",
+      "decision": "optional",
+      "use": "Achievement collection",
+      "docs_url": "https://ui.trophy.so/docs/components/milestone-grid",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/milestone-grid",
+      "registry_url": "https://ui.trophy.so/milestone-grid"
+    },
+    {
+      "slug": "milestone-unlocked",
+      "phase": "T09",
+      "decision": "optional",
+      "use": "Confirmed milestone celebration",
+      "docs_url": "https://ui.trophy.so/docs/components/milestone-unlocked",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/milestone-unlocked",
+      "registry_url": "https://ui.trophy.so/milestone-unlocked"
+    },
+    {
+      "slug": "points-awards",
+      "phase": "T09",
+      "decision": "optional",
+      "use": "XP event history",
+      "docs_url": "https://ui.trophy.so/docs/components/points-awards",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/points-awards",
+      "registry_url": "https://ui.trophy.so/points-awards"
+    },
+    {
+      "slug": "points-chart",
+      "phase": "T09",
+      "decision": "optional",
+      "use": "Personal progress trends",
+      "docs_url": "https://ui.trophy.so/docs/components/points-chart",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/points-chart",
+      "registry_url": "https://ui.trophy.so/points-chart"
+    },
+    {
+      "slug": "points-boost",
+      "phase": "defer",
+      "decision": "reject competitive",
+      "use": "Never increase competitive XP",
+      "docs_url": "https://ui.trophy.so/docs/components/points-boost",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/points-boost",
+      "registry_url": "https://ui.trophy.so/points-boost"
+    },
+    {
+      "slug": "points-levels-list",
+      "phase": "post-MVP",
+      "decision": "defer",
+      "use": "Optional cosmetic levels",
+      "docs_url": "https://ui.trophy.so/docs/components/points-levels-list",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/points-levels-list",
+      "registry_url": "https://ui.trophy.so/points-levels-list"
+    },
+    {
+      "slug": "points-levels-timeline",
+      "phase": "post-MVP",
+      "decision": "defer",
+      "use": "Optional cosmetic timeline",
+      "docs_url": "https://ui.trophy.so/docs/components/points-levels-timeline",
+      "install_example": "npx shadcn@latest add https://ui.trophy.so/points-levels-timeline",
+      "registry_url": "https://ui.trophy.so/points-levels-timeline"
+    }
+  ]
+}

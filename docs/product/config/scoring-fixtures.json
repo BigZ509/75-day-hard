@@ -1,0 +1,136 @@
+{
+  "status": "proposed expected outcomes, not executed tests",
+  "cases": [
+    {
+      "id": "all-slots",
+      "completed": [
+        "workout",
+        "movement",
+        "nutrition",
+        "reading",
+        "hydration",
+        "reflection",
+        "career",
+        "personal_growth"
+      ],
+      "expected_xp": 100,
+      "perfect": true
+    },
+    {
+      "id": "shared-only",
+      "completed": [
+        "workout",
+        "movement",
+        "nutrition",
+        "reading",
+        "hydration",
+        "reflection"
+      ],
+      "expected_xp": 70,
+      "perfect": false
+    },
+    {
+      "id": "workout-movement-reading",
+      "completed": [
+        "workout",
+        "movement",
+        "reading"
+      ],
+      "expected_xp": 45,
+      "perfect": false
+    },
+    {
+      "id": "duplicate-workout",
+      "events": [
+        "accept_workout",
+        "repeat_same_key",
+        "repeat_different_key"
+      ],
+      "expected_net_xp": 20
+    },
+    {
+      "id": "reject-workout",
+      "events": [
+        "accept_workout",
+        "reject_workout"
+      ],
+      "expected_net_xp": 0
+    },
+    {
+      "id": "reinstate-workout",
+      "events": [
+        "accept_workout",
+        "reject_workout",
+        "reinstate_workout"
+      ],
+      "expected_net_xp": 20
+    },
+    {
+      "id": "offline-draft",
+      "events": [
+        "save_photo_locally"
+      ],
+      "expected_net_xp": 0
+    },
+    {
+      "id": "final-week",
+      "days": [
+        71,
+        72,
+        73,
+        74,
+        75
+      ],
+      "expected_max_xp": 500
+    },
+    {
+      "id": "normal-week",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "expected_max_xp": 700
+    },
+    {
+      "id": "all-perfect",
+      "members": [
+        {
+          "xp": 700,
+          "perfect_days": 7
+        },
+        {
+          "xp": 700,
+          "perfect_days": 7
+        }
+      ],
+      "expected_consequence": null
+    },
+    {
+      "id": "last-tie",
+      "members": [
+        {
+          "xp": 700,
+          "perfect_days": 7
+        },
+        {
+          "xp": 600,
+          "perfect_days": 5
+        },
+        {
+          "xp": 600,
+          "perfect_days": 5
+        }
+      ],
+      "expected_consequence": null
+    },
+    {
+      "id": "cutoff",
+      "rule": "received_at exactly next midnight is not on-time for previous day"
+    }
+  ]
+}

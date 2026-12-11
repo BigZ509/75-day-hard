@@ -1,0 +1,7 @@
+# Third-party source snapshots for audits (never part of the app)
+/.upstream/
+# OS and secrets
+.DS_Store
+.env
+.env.*
+!.env.example

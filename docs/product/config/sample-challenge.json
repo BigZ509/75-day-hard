@@ -1,0 +1,120 @@
+{
+  "status": "proposed, not approved group rules; fixture only",
+  "name": "LOCKED75",
+  "start_date": null,
+  "duration_days": 75,
+  "timezone": "America/New_York",
+  "daily_cutoff": "next_local_midnight_exclusive",
+  "week_length_days": 7,
+  "daily_max_xp": 100,
+  "shared_max_xp": 70,
+  "personal_max_xp": 30,
+  "slots": [
+    {
+      "id": "workout",
+      "track": "shared",
+      "xp": 20,
+      "evidence": [
+        "photo"
+      ],
+      "student_example": "Gym or home workout",
+      "trucker_example": "Parked resistance/bodyweight workout"
+    },
+    {
+      "id": "movement",
+      "track": "shared",
+      "xp": 15,
+      "evidence": [
+        "photo"
+      ],
+      "student_example": "Approved step/activity target",
+      "trucker_example": "Approved safe walking/activity target"
+    },
+    {
+      "id": "nutrition",
+      "track": "shared",
+      "xp": 15,
+      "evidence": [
+        "journal_or_photo"
+      ],
+      "student_example": "Follow sustainable meal plan",
+      "trucker_example": "Follow road-friendly meal plan"
+    },
+    {
+      "id": "reading",
+      "track": "shared",
+      "xp": 10,
+      "evidence": [
+        "book_title",
+        "quantity",
+        "summary"
+      ],
+      "student_example": "Book pages",
+      "trucker_example": "Book pages or approved audiobook minutes"
+    },
+    {
+      "id": "hydration",
+      "track": "shared",
+      "xp": 5,
+      "evidence": [
+        "counter_or_confirmation"
+      ],
+      "student_example": "Personal hydration target",
+      "trucker_example": "Personal hydration target"
+    },
+    {
+      "id": "reflection",
+      "track": "shared",
+      "xp": 5,
+      "evidence": [
+        "written_response"
+      ],
+      "student_example": "Brief daily reflection",
+      "trucker_example": "Brief daily reflection"
+    },
+    {
+      "id": "career",
+      "track": "personal",
+      "xp": 20,
+      "evidence": [
+        "configured_artifact_or_log"
+      ],
+      "student_example": "Focused engineering (example 60 min)",
+      "trucker_example": "Business/finance/logistics skill (example 60 min)"
+    },
+    {
+      "id": "personal_growth",
+      "track": "personal",
+      "xp": 10,
+      "evidence": [
+        "configured_artifact_or_log"
+      ],
+      "student_example": "Coding practice (example 30 min)",
+      "trucker_example": "Language/planning/other skill (example 30 min)"
+    }
+  ],
+  "milestone_days": [
+    1,
+    7,
+    15,
+    25,
+    38,
+    50,
+    60,
+    75
+  ],
+  "late_review_request_hours": 24,
+  "dispute_request_hours": 24,
+  "review_target_hours": 48,
+  "failure": "lose_slot_xp_reset_perfect_streak_no_calendar_restart",
+  "exemption": "pause_streak_exclude_affected_week_from_competition_proposed",
+  "tie_breakers": [
+    "xp_desc",
+    "perfect_days_desc"
+  ],
+  "unresolved_last_place_tie": "no_consequence",
+  "all_eligible_perfect": "no_consequence",
+  "evidence_credit": "provisional_after_server_validation",
+  "offline_credit": false,
+  "bonus_competitive_xp": false
+}

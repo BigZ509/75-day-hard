@@ -1,0 +1,43 @@
+# Open-source registry and adoption policy
+Research checked 2026-12-11 for Trophy docs/catalog/license and selected platform docs. Other links are prior research candidates, not fresh source-level audits. The owner gave green light to reuse appropriate code, not to ignore licenses or install everything.
+
+| Resource | Decision | Purpose / notes |
+|---|---|---|
+| [Trophy UI](https://github.com/trophyso/ui) | Adopt first; MIT confirmed | 17 React components, React 18+, Tailwind v4+, shadcn registry. No hosted Trophy service needed. Preserve LICENSE.md. |
+| [shadcn/ui](https://github.com/shadcn-ui/ui) | Adopt | Drawer, dialog, buttons, forms, tabs, skeletons; check installed version and transitive license |
+| [Next.js](https://github.com/vercel/next.js) | Adopt | App Router/PWA; use existing compatible version |
+| [Supabase](https://github.com/supabase/supabase) | Adopt | Auth, database, storage, realtime, cron; hosted quotas/pricing must be checked separately |
+| [Lingo](https://github.com/sanidhyy/duolingo-clone) | Reference/adapt if audited | Progress and interactions only; previous MIT finding requires per-file recheck; no branded assets |
+| [StreakFlow](https://github.com/avinashchavan1/streakflow) | Reference/adapt if audited | Habits, score, progress; no full fork |
+| [BeHabit](https://github.com/sammarxz/behabit) | Reference/adapt if audited | Check-ins and habit history |
+| [Ritual](https://github.com/tangent-labs-dev/ritual) | Reference/adapt if audited | Offline/IndexedDB patterns |
+| [75 Together](https://github.com/ananyaPal2001/75-together) | Reference only until license verified | Shared challenge and photo journal |
+| [Habiterr](https://github.com/teacupweb/habiterr), [LifeXP](https://github.com/mbaffour/lifexp) | Optional candidates | Habit customization and gamification; verify repo, license and code first |
+| [Habitica](https://github.com/HabitRPG/habitica), [Loop](https://github.com/iSoron/uhabits) | Reference only | Broad habit logic; copyleft/asset concerns; avoid transplanting code |
+| [Dexie](https://github.com/dexie/Dexie.js) | Adopt when offline phase starts | IndexedDB drafts |
+| [browser-image-compression](https://github.com/Donaldcwl/browser-image-compression) | Adopt if compatible | Client image compression; server still validates |
+| [Uppy](https://github.com/transloadit/uppy) | Defer | Resumable uploads if simple uploader insufficient; [integration guide](https://uppy.io/docs/guides/supabase-storage/) |
+| [Serwist](https://github.com/serwist/serwist) | Optional | Service worker if needed; avoid duplicate workers |
+| [Web Push](https://github.com/web-push-libs/web-push) | Adopt in notification phase | VAPID/browser push; verify runtime support |
+| [Zod](https://github.com/colinhacks/zod), [React Hook Form](https://github.com/react-hook-form/react-hook-form) | Adopt as needed | Typed validation and forms |
+| [Lucide](https://github.com/lucide-icons/lucide), [Geist](https://github.com/vercel/geist-font) | Adopt | Icons and typography; verify asset terms |
+| [Motion](https://github.com/motiondivision/motion), [Canvas Confetti](https://github.com/catdad/canvas-confetti) | Optional | Subtle celebrations only; prefer CSS if adequate |
+| [DiceBear](https://github.com/dicebear/dicebear) | Optional | Avatars; verify selected style license, avoid remote user identifiers |
+| [Sonner](https://github.com/emilkowalski/sonner) | Adopt if not already included | Feedback toasts |
+| [Vitest](https://github.com/vitest-dev/vitest), [Playwright](https://github.com/microsoft/playwright) | Adopt | Unit, integration and browser testing |
+
+## Audit checklist before code adoption
+Record repo URL, pinned commit or version, license text, artwork/asset license, exact copied source paths, local destination, transitive dependencies, compatible React/Tailwind/Next version, security advisory results, actual test/build evidence, modification notes and decision. Verify package integrity and review scripts before install. Don't execute arbitrary repository scripts. Keep upstream source outside app or ignore it; copy selected files only. Add attribution and copyright notices for copied files. Use the existing package manager and lockfile. Avoid overwriting customized components when running a registry command. No API keys for Trophy UI itself; do not install hosted Trophy SDK just for components.
+
+## Additional sources
+- Trophy catalog https://ui.trophy.so/docs/components
+- Requirements https://ui.trophy.so/docs
+- Theme https://ui.trophy.so/docs/styles
+- Usage https://ui.trophy.so/docs/usage
+- License https://github.com/trophyso/ui/blob/main/LICENSE.md
+- PWA https://nextjs.org/docs/app/guides/progressive-web-apps
+- shadcn drawer https://ui.shadcn.com/docs/components/drawer
+- Supabase storage https://supabase.com/docs/guides/storage/security/access-control
+- Supabase Cron https://supabase.com/docs/guides/cron
+
+Keep one source-of-truth dependency register in the application repo; update this list with exact audit results before implementation. No upstream source snapshots are included in this kit.
