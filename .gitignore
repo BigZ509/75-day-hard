@@ -5,3 +5,12 @@
 .env
 .env.*
 !.env.example
+# Dependencies, build output and test artifacts
+/node_modules/
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+/coverage/
+/test-results/
+/playwright-report/

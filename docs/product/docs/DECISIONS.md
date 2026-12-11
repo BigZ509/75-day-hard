@@ -26,3 +26,18 @@
 | Stack | Next.js/TypeScript/Tailwind v4/shadcn/Supabase | inspect existing repo before migration |
 
 No approved production budget, hosting account, credentials, exact dependency versions or existing app repo supplied here. Ask only for blocking decisions during the relevant ticket. Record approvals as versioned decisions, do not rewrite historical rules. Default local/synthetic development until group agrees.
+
+## Approved decisions (versioned)
+| ID | Date | Decision | Approved by |
+|---|---|---|---|
+| D-001 | 2026-12-11 | Repository `locked75` (GitHub `BigZ509/75-day-hard`, public for now); npm as package manager | owner |
+| D-002 | 2026-12-11 | Stack pins for T01: Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4.3.5, shadcn conventions (CLI 4.24.1), lucide-react 1.90.0 | owner |
+| D-003 | 2026-12-11 | Appearance: Trophy minimal theme, Geist, light and dark (system default with manual choice) | owner |
+| D-004 | 2026-12-11 | Trophy UI pinned at commit bf4d489 (MIT). Copied files may be patched locally; every patch is documented and tested | owner |
+| D-005 | 2026-12-11 | Visual verification with Playwright screenshots at 360/390/430 px; every checkpoint needs a working screenshot and working tests | owner |
+| D-006 | 2026-12-11 | Maximize direct reuse of Trophy UI: acquire all 17 components and keep Trophy's original styling, spacing, typography and animation; shadcn/ui only where Trophy has no component; no unnecessary custom redesigns; new screens must look like a natural extension of Trophy | owner |
+| D-007 | 2026-12-11 | Keep the documented T01 patches to copied Trophy files (fluid week cells, readable future captions and today icon, 44px action button). They exist only to meet the design system's 44px, contrast and no-horizontal-scroll rules | owner |
+| D-008 | 2026-12-11 | Trophy components are installed with the official shadcn CLI pinned to 4.24.1 (not @latest): dry run first, patched files protected from overwrite, installed files checked against commit bf4d489 | owner |
+| D-009 | 2026-12-11 | Each Trophy component is wired to the Supabase backend in the ticket that creates its data (T04 points, T07 streaks, T08 leaderboards, T09 milestones). points-boost is never shown in competitive mode | owner |
+
+All challenge rules above (weights, dates, windows, consequences and the rest) remain proposed defaults until the group approves them.

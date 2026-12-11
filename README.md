@@ -6,8 +6,9 @@ app rewards **consistency with agreed commitments**, not body changes, income, o
 
 Inspired by 75 Hard, but a custom challenge, not the official program, and not medical advice.
 
-> **Status: planning.** T00 (inspection and upstream audit) is done. No application code yet; T01 (app shell and
-> Trophy component spike) is next. Challenge rules below are **proposed defaults** until the group approves them.
+> **Status: early preview.** T00 (upstream audit) is done and T01 (app shell and Trophy component spike) is in review.
+> The app shows **mock data only**: no accounts, database or real progress yet. Challenge rules below are
+> **proposed defaults** until the group approves them.
 
 ---
 
@@ -78,7 +79,7 @@ no Trophy account or hosted service is used.
 | Ticket | Work | Status |
 |---|---|---|
 | T00 | Inspect project, audit upstream libraries, list open decisions | Done |
-| T01 | App shell and Trophy component spike (mock data) | Next |
+| T01 | App shell and Trophy component spike (mock data) | In review |
 | T02 | Accounts, private group, membership and security rules | Planned |
 | T03 | Challenge setup and commitments | Planned |
 | T04 | First real flow: photo task, from upload to points | Planned |
@@ -105,10 +106,27 @@ results. The owner reviews the diff and makes every commit. Nothing ships withou
 | `docs/product/config/` | Trophy component catalog, design tokens, sample challenge and scoring fixtures |
 | `docs/product/reference/TROPHY_UI.md` | How Trophy UI is acquired and pinned |
 
-App code arrives with T01 (planned folders: `app/`, `components/`, `features/`, `lib/`, `supabase/`, `tests/`).
+| `app/` | Next.js routes: Today and the other tabs, plus `/playground` (Trophy components with mock data) |
+| `components/ui/` | Trophy UI components (copied at a pinned commit; see `THIRD_PARTY_NOTICES.md`) |
+| `components/domain/` | LOCKED75's own components: task list, progress, tab bar, wrappers around Trophy |
+| `lib/` | Calendar math, slot definitions (read from the kit's config), adapters to Trophy props, mock fixtures |
+| `tests/` | Unit tests (Vitest) and phone-size browser tests (Playwright) |
+| `docs/screenshots/` | Phone-size screenshots captured by the browser tests at each checkpoint |
 
 ## Getting started
-There's nothing to run yet. T01 adds the app, the install steps and the test commands here.
+Requires Node 24 and npm 11.
+
+```bash
+npm install
+npx playwright install chromium   # first time only, for the phone tests
+npm run dev                       # http://localhost:3000 opens Today; components at /playground
+```
+
+| Check | Command |
+|---|---|
+| Unit tests | `npm test` |
+| Phone-size browser tests + screenshots (builds the app first) | `npm run test:e2e` |
+| Lint, type check, production build | `npm run lint`, `npm run typecheck`, `npm run build` |
 
 ## Licenses
 - Trophy UI is MIT licensed (Copyright (c) 2026 Trophy). Copied components will keep their notice in a third-party notices file.
