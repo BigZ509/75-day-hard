@@ -51,3 +51,8 @@ export const MILESTONE_LABELS: Record<number, string> = {
   60: "Final stretch",
   75: "Recap",
 }
+
+/** Slots that need photo proof, which isn't built yet (D-020): shown, but can't be completed and award no XP. */
+export const PHOTO_LOCKED_SLOTS: ReadonlySet<string> = new Set(
+  sampleChallenge.slots.filter((slot) => slot.evidence.includes("photo")).map((slot) => slot.id)
+)

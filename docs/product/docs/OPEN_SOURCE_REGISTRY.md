@@ -4,7 +4,7 @@ Research checked 2026-12-11 for Trophy docs/catalog/license and selected platfor
 | Resource | Decision | Purpose / notes |
 |---|---|---|
 | [Trophy UI](https://github.com/trophyso/ui) | Adopted; MIT confirmed | All 17 components installed at commit `bf4d489d84833a1408fecba58b971337ef949f23` (audited 2026-12-11: published registry identical to that commit). Minimal theme unmodified. Local patches and license text: `THIRD_PARTY_NOTICES.md`. No hosted Trophy service. |
-| [shadcn/ui](https://github.com/shadcn-ui/ui) | Adopt | Drawer, dialog, buttons, forms, tabs, skeletons; check installed version and transitive license |
+| [shadcn/ui](https://github.com/shadcn-ui/ui) | Adopted (M1) | MIT. Copied via CLI 4.24.1: input, label, textarea, alert, card, drawer (`components/ui/`), imports pointed at the project's `cn` helper. Runtime deps pinned: `radix-ui` 1.8.4, `vaul` 1.1.2 (both MIT). Session cookies: `@supabase/ssr` 0.12.7 (MIT) |
 | [Next.js](https://github.com/vercel/next.js) | Adopt | App Router/PWA; use existing compatible version |
 | [Supabase](https://github.com/supabase/supabase) | Adopted (T-002, local only) | Auth, database, storage, realtime, cron. Pinned: CLI `supabase` 3.6.0 (MIT, dev dependency, runs the local stack in Docker) and `@supabase/supabase-js` 2.120.0 (MIT). Hosted quotas/pricing must be checked separately before any hosted project |
 | [Lingo](https://github.com/sanidhyy/duolingo-clone) | Reference/adapt if audited | Progress and interactions only; previous MIT finding requires per-file recheck; no branded assets |

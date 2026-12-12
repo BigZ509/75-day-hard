@@ -1,7 +1,76 @@
-import { CircleUser } from "lucide-react"
+import { redirect } from "next/navigation"
 
-import { ComingSoon } from "@/components/domain/coming-soon"
+import { ChallengeLinks } from "@/components/domain/challenge-links"
+import { CreateSquadForm } from "@/components/domain/create-squad-form"
+import { NameForm } from "@/components/domain/name-form"
+import { SquadCard } from "@/components/domain/squad-card"
+import { ThemeToggle } from "@/components/domain/theme-toggle"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { signOut } from "@/features/auth/actions"
+import { getChallengeContext } from "@/features/challenge/queries"
+import { getMySquads } from "@/features/squads/queries"
+import { DEFAULT_HANDLE } from "@/lib/auth/validation"
+import { createClient } from "@/lib/supabase/server"
 
-export default function ProfilePage() {
-  return <ComingSoon title="You" ticket="T02" description="Your commitments, group rules, privacy, notifications and quiet hours." icon={CircleUser} />
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ joined?: string }> }) {
+  const { joined } = await searchParams
+  const supabase = await createClient()
+  const { data: auth } = await supabase.auth.getUser()
+  if (!auth.user) redirect("/sign-in?next=/profile")
+  const { data: profile } = await supabase.from("profiles").select("handle").eq("user_id", auth.user.id).single()
+  const handle = profile?.handle && profile.handle !== DEFAULT_HANDLE ? profile.handle : ""
+  const squads = await getMySquads(supabase, auth.user.id)
+  const challenge = squads.length ? await getChallengeContext(supabase, auth.user.id) : null
+
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold tracking-tight">You</h1>
+        <ThemeToggle />
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Profile</h2>
+          </CardTitle>
+          <CardDescription className="break-all">Signed in as {auth.user.email}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <NameForm initial={handle} />
+        </CardContent>
+      </Card>
+
+      {joined && squads.length > 0 ? (
+        <p role="status" className="bg-muted rounded-lg px-4 py-3 text-sm font-medium wrap-anywhere">
+          You joined {squads[squads.length - 1].name}.
+        </p>
+      ) : null}
+
+      {squads.length > 0 ? (
+        squads.map((squad) => <SquadCard key={squad.id} squad={squad} myUserId={auth.user.id} />)
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Your squad</h2>
+            </CardTitle>
+            <CardDescription>Start a private squad and invite your friends. Got an invite link? Open it to join.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CreateSquadForm />
+          </CardContent>
+        </Card>
+      )}
+
+      {challenge ? <ChallengeLinks ctx={challenge} /> : null}
+
+      <form action={signOut}>
+        <Button type="submit" variant="outline" className="h-11 w-full">
+          Sign out
+        </Button>
+      </form>
+    </div>
+  )
 }

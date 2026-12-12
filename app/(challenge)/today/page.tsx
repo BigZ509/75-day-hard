@@ -1,21 +1,28 @@
+import { ChevronRight } from "lucide-react"
+import Link from "next/link"
+
 import { ChallengeProgress } from "@/components/domain/challenge-progress"
 import { FriendStatus } from "@/components/domain/friend-status"
-import { MockNotice } from "@/components/domain/mock-notice"
-import { TaskList } from "@/components/domain/task-list"
+import { SetupChecklist, setupSteps } from "@/components/domain/setup-checklist"
 import { ThemeToggle } from "@/components/domain/theme-toggle"
+import { TodayTasks } from "@/components/domain/today-tasks"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MilestoneCard } from "@/components/ui/milestone-card"
 import { StreakBadge } from "@/components/ui/streak-badge"
-import { currentStreak, dailyProgress, toCheckInMilestones, todayMilestones } from "@/lib/adapters/trophy"
-import { challengeDay } from "@/lib/challenge/day"
-import { DURATION_DAYS, MILESTONE_DAYS, MILESTONE_LABELS, SLOTS } from "@/lib/challenge/slots"
-import { MOCK_NOTICE, mockToday } from "@/lib/mock/today"
+import { requireChallengeContext } from "@/features/challenge/require"
+import { getTodayData } from "@/features/today/queries"
+import { toCheckInMilestones, todayMilestones } from "@/lib/adapters/trophy"
+import { dateKeyToLocalDate } from "@/lib/challenge/day"
+import { MILESTONE_DAYS, MILESTONE_LABELS } from "@/lib/challenge/slots"
+import { createClient } from "@/lib/supabase/server"
 
-export default function TodayPage() {
-  const info = challengeDay(mockToday.startDate, mockToday.today, DURATION_DAYS)
-  const progress = dailyProgress(SLOTS, mockToday.completedSlotIds)
-  const streak = currentStreak(mockToday.perfectDays, mockToday.today)
-  const milestones = toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, mockToday.checkedInDays, mockToday.startDate)
-  const shown = todayMilestones(milestones, info.day ?? 0)
+const DAILY_MAX_XP = 100
+
+export default async function TodayPage() {
+  const ctx = await requireChallengeContext("/today")
+  const setupDone = setupSteps(ctx).every((step) => step.done)
+  const today = setupDone ? await getTodayData(await createClient(), ctx) : null
 
   return (
     <div className="space-y-6">
@@ -24,23 +31,82 @@ export default function TodayPage() {
         <ThemeToggle />
       </header>
 
-      <MockNotice>{MOCK_NOTICE}. Task proof (camera and forms) arrives in T04.</MockNotice>
+      {ctx.pending.length > 0 ? (
+        <Link
+          href="/challenge/approvals"
+          className="bg-muted focus-visible:ring-ring flex min-h-11 items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {ctx.pending.length === 1 ? "1 member's goals need your approval" : `${ctx.pending.length} members' goals need your approval`}
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      ) : null}
 
+      {!setupDone || !today || !ctx.challenge ? (
+        <SetupChecklist ctx={ctx} />
+      ) : today.phase === "before" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>
+                Day 1 is{" "}
+                {dateKeyToLocalDate(ctx.challenge.startDate).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+              </h2>
+            </CardTitle>
+            <CardDescription>
+              {today.daysUntilStart === 1 ? "Starts tomorrow." : `Starts in ${today.daysUntilStart} days.`} Your goals are approved and ready.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline" className="h-11 w-full">
+              <Link href="/challenge/goals">Review your goals</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : today.phase === "finished" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Challenge complete</h2>
+            </CardTitle>
+            <CardDescription>All 75 days are done. The recap arrives with the Journey tab.</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <ActiveDay today={today} startDate={ctx.challenge.startDate} />
+      )}
+    </div>
+  )
+}
+
+function ActiveDay({ today, startDate }: { today: NonNullable<Awaited<ReturnType<typeof getTodayData>>>; startDate: string }) {
+  const completed = today.tasks.filter((t) => t.done).length
+  const milestones = todayMilestones(toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, [], startDate), today.day)
+  return (
+    <>
       <ChallengeProgress
-        day={info.day ?? 0}
-        durationDays={DURATION_DAYS}
-        elapsedPercent={info.elapsedPercent}
-        progress={progress}
-        streak={<StreakBadge size="sm" length={streak} frequency="daily" />}
+        day={today.day}
+        durationDays={75}
+        elapsedPercent={Math.round((today.day / 75) * 100)}
+        progress={{ completed, total: today.tasks.length, xp: today.xpToday, maxXp: DAILY_MAX_XP }}
+        streak={<StreakBadge size="sm" length={today.streak} frequency="daily" />}
       />
+      {today.streak === 0 ? (
+        <p className="text-muted-foreground -mt-3 text-sm">
+          Perfect days (every slot done) start the streak. The photo slots unlock in the next batch.
+        </p>
+      ) : null}
 
       {/* Unfinished tasks come before charts and status (DESIGN_SYSTEM.md, Today layout). */}
-      <TaskList slots={SLOTS} completedIds={mockToday.completedSlotIds} />
+      <TodayTasks tasks={today.tasks} />
 
-      <FriendStatus friends={mockToday.friends} total={progress.total} />
+      {today.friends.length > 0 ? <FriendStatus friends={today.friends.map((f) => ({ name: f.name, completed: f.completed }))} total={today.friends[0].total} /> : null}
 
-      {/* Trophy MilestoneCard as the "upcoming milestone" (DESIGN_SYSTEM.md, Today secondary content). */}
-      <MilestoneCard aria-label="Check-in milestones" milestones={shown} highlightedMilestones={shown.slice(-3)} />
-    </div>
+      <p className="text-muted-foreground text-sm tabular-nums">
+        This week {today.xpWeek} XP · Total {today.xpTotal} XP
+      </p>
+
+      {/* Upcoming check-in (Trophy MilestoneCard). Check-ins themselves arrive with the Journey tab (T09). */}
+      <MilestoneCard aria-label="Check-in milestones" milestones={milestones} highlightedMilestones={milestones.slice(-3)} />
+    </>
   )
 }

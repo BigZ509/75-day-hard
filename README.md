@@ -6,7 +6,7 @@ app rewards **consistency with agreed commitments**, not body changes, income, o
 
 Inspired by 75 Hard, but a custom challenge, not the official program, and not medical advice.
 
-> **Status: early preview.** T00 (upstream audit) is done and T01 (app shell and Trophy component spike) is in review.
+> **Status: early preview, local only.** Milestone 1 works end to end on a local Supabase stack: email-code sign-in, private squads with invite links, challenge setup, personal goals with admin approval, a daily checklist that scores XP, and a squad feed. Photo proof, rankings and notifications come next.
 > The app shows **mock data only**: no accounts, database or real progress yet. Challenge rules below are
 > **proposed defaults** until the group approves them.
 
@@ -79,12 +79,12 @@ no Trophy account or hosted service is used.
 | Ticket | Work | Status |
 |---|---|---|
 | T00 | Inspect project, audit upstream libraries, list open decisions | Done |
-| T01 | App shell and Trophy component spike (mock data) | In review |
-| T02 | Accounts, private group, membership and security rules | Planned |
-| T03 | Challenge setup and commitments | Planned |
-| T04 | First real flow: photo task, from upload to points | Planned |
+| T01 | App shell and Trophy component spike (mock data) | Done |
+| T02 | Accounts, private group, membership and security rules | Done (M1) |
+| T03 | Challenge setup and commitments | Done (M1) |
+| T04 | First real flow: photo task, from upload to points | Partly (M1: daily tasks and XP for the six non-photo slots; photo proof next) |
 | T05 | All task types, offline drafts and retries | Planned |
-| T06 | Group feed and notifications | Planned |
+| T06 | Group feed and notifications | Partly (M1: squad feed; notifications next) |
 | T07 | Daily closure, streaks and disputes | Planned |
 | T08 | Weekly rankings and consequences | Planned |
 | T09 | Journey calendar and milestones | Planned |
@@ -125,7 +125,8 @@ npm run dev                       # http://localhost:3000 opens Today; component
 | Check | Command |
 |---|---|
 | Unit tests | `npm test` |
-| Phone-size browser tests + screenshots (builds the app first) | `npm run test:e2e` |
+| Phone-size browser tests + screenshots (builds the app first; needs local Supabase running, signs in real test users by email code) | `npm run test:e2e` |
+| App settings for `npm run dev` from the local stack (writes git-ignored `.env.local`) | `npm run db:env` |
 | Lint, type check, production build | `npm run lint`, `npm run typecheck`, `npm run build` |
 | Local Supabase (needs Docker Desktop running; first start downloads a few GB) | `npm run db:start` / `npm run db:stop` |
 | Rebuild the local database from `supabase/migrations/` | `npm run db:reset` |

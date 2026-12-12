@@ -57,3 +57,17 @@ export function dateKeyToLocalDate(key: DateKey): Date {
   const [y, m, d] = key.split("-").map(Number)
   return new Date(y, m - 1, d, 12)
 }
+
+/**
+ * Today's date key in an IANA time zone, from the given instant (the server's clock). Used for display and redirects;
+ * the database decides the authoritative day for scoring with the same rule.
+ */
+export function todayInZone(timeZone: string, now: Date = new Date()): DateKey {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now)
+}
+
+/** Week 1 is days 1-7, week 2 days 8-14, ... (same rule as the database's private.week_of_day). */
+export function weekOfDay(day: number): number {
+  return Math.floor((day - 1) / 7) + 1
+}

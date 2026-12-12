@@ -62,6 +62,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## shadcn/ui
+MIT License, Copyright (c) 2023 shadcn. https://github.com/shadcn-ui/ui
+Copied with the shadcn CLI 4.24.1 (milestone M1): `components/ui/{input,label,textarea,alert,card,drawer}.tsx`. Only local
+change: each file imports `cn` from `@/lib/utils` (the project's existing helper) instead of the `cn` npm package.
+
 ## npm dependencies (direct; exact versions pinned in `package.json`, all versions in `package-lock.json`)
 | Package | Version | License | Package | Version | License |
 |---|---|---|---|---|---|
@@ -70,6 +75,8 @@ SOFTWARE.
 | class-variance-authority | 0.7.1 | Apache-2.0 | clsx | 2.1.1 | MIT |
 | tailwind-merge | 3.7.3 | MIT | lucide-react | 1.90.0 | ISC |
 | recharts | 3.11.3 | MIT | next-themes | 0.4.6 | MIT |
+| @supabase/supabase-js | 2.120.0 | MIT | @supabase/ssr | 0.12.7 | MIT |
+| radix-ui | 1.8.4 | MIT | vaul | 1.1.2 | MIT |
 | geist (font) | 1.10.0 | OFL-1.1 | | | |
 | Dev: tailwindcss, @tailwindcss/postcss | 4.3.5 | MIT | Dev: typescript | 5.9.3 | Apache-2.0 |
 | Dev: eslint / eslint-config-next | 9.39.5 / 16.5.1 | MIT | Dev: vitest / @playwright/test | 5.1.2 / 1.66.0 | MIT / Apache-2.0 |

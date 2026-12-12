@@ -6,13 +6,14 @@ import {
   Dumbbell,
   Footprints,
   GlassWater,
+  Lock,
   NotebookPen,
   Salad,
   Sprout,
   type LucideIcon,
 } from "lucide-react"
 
-import { SLOT_LABELS, type Slot, type Track } from "@/lib/challenge/slots"
+import { SLOT_LABELS, type Track } from "@/lib/challenge/slots"
 import { cn } from "@/lib/utils"
 
 const SLOT_ICONS: Record<string, LucideIcon> = {
@@ -28,30 +29,39 @@ const SLOT_ICONS: Record<string, LucideIcon> = {
 
 const TRACK_HEADINGS: Record<Track, string> = { shared: "Shared commitments", personal: "Personal growth" }
 
+export interface TaskRow {
+  id: string
+  slotId: string
+  track: Track
+  xp: number
+  done: boolean
+  /** Can't be completed yet (photo proof, D-020) */
+  locked?: boolean
+}
+
 /**
- * Today's tasks, unfinished first within each track. Rows are not tappable yet: the proof drawer arrives in
- * T04, and a tap that does nothing would be fake functionality.
+ * Today's tasks, unfinished first within each track. With `onOpen`, open tasks are buttons that open the completion
+ * drawer; done and locked tasks are plain rows (a tap that does nothing would be fake functionality).
  */
-export function TaskList({ slots, completedIds }: { slots: Slot[]; completedIds: string[] }) {
-  const done = new Set(completedIds)
+export function TaskList({ rows: tasks, onOpen }: { rows: TaskRow[]; onOpen?: (task: TaskRow) => void }) {
+  const rank = (t: TaskRow) => (t.done ? 2 : t.locked ? 1 : 0)
   return (
     <div className="space-y-6">
       {(["shared", "personal"] as const).map((track) => {
-        const rows = slots
-          .filter((slot) => slot.track === track)
-          .sort((a, b) => Number(done.has(a.id)) - Number(done.has(b.id)))
+        const rows = tasks.filter((task) => task.track === track).sort((a, b) => rank(a) - rank(b))
         return (
           <section key={track} aria-labelledby={`track-${track}`}>
             <h2 id={`track-${track}`} className="text-muted-foreground mb-1 text-sm font-semibold tracking-wide uppercase">
               {TRACK_HEADINGS[track]}
             </h2>
             <ul className="divide-y">
-              {rows.map((slot) => {
-                const Icon = SLOT_ICONS[slot.id] ?? Circle
-                const label = SLOT_LABELS[slot.id] ?? { title: slot.id, requirement: "" }
-                const isDone = done.has(slot.id)
-                return (
-                  <li key={slot.id} className="flex min-h-14 items-center gap-3 py-2">
+              {rows.map((task) => {
+                const Icon = SLOT_ICONS[task.slotId] ?? Circle
+                const label = SLOT_LABELS[task.slotId] ?? { title: task.slotId, requirement: "" }
+                const isDone = task.done
+                const tappable = Boolean(onOpen) && !task.done && !task.locked
+                const row = (
+                  <>
                     <span className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
                       <Icon className="h-5 w-5" />
                     </span>
@@ -60,7 +70,7 @@ export function TaskList({ slots, completedIds }: { slots: Slot[]; completedIds:
                         {label.title}
                       </span>
                       <span className="text-muted-foreground block truncate text-sm">
-                        {label.requirement} · {slot.xp} XP
+                        {task.locked ? "Photo proof coming soon" : label.requirement} · {task.xp} XP
                       </span>
                     </span>
                     {/* Status uses an icon and a word, never color alone. The word stays in a text color with
@@ -69,11 +79,28 @@ export function TaskList({ slots, completedIds }: { slots: Slot[]; completedIds:
                     <span data-testid="task-status" className="text-muted-foreground flex shrink-0 items-center gap-1 text-sm">
                       {isDone ? (
                         <CircleCheck className="text-success h-4 w-4" aria-hidden="true" />
+                      ) : task.locked ? (
+                        <Lock className="h-4 w-4" aria-hidden="true" />
                       ) : (
                         <Circle className="h-4 w-4" aria-hidden="true" />
                       )}
-                      {isDone ? "Done" : "To do"}
+                      {isDone ? "Done" : task.locked ? "Locked" : "To do"}
                     </span>
+                  </>
+                )
+                return (
+                  <li key={task.id}>
+                    {tappable ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpen?.(task)}
+                        className="hover:bg-muted/50 focus-visible:ring-ring -mx-2 flex min-h-14 w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        {row}
+                      </button>
+                    ) : (
+                      <div className="flex min-h-14 items-center gap-3 py-2">{row}</div>
+                    )}
                   </li>
                 )
               })}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { addDays, challengeDay, dateKeyToLocalDate, daysBetween, isDateKey } from "@/lib/challenge/day"
+import { addDays, challengeDay, dateKeyToLocalDate, daysBetween, isDateKey, todayInZone, weekOfDay } from "@/lib/challenge/day"
 
 describe("date keys", () => {
   it("accepts real calendar days and rejects malformed or impossible ones", () => {
@@ -46,5 +46,26 @@ describe("challengeDay", () => {
 
   it("reports finished well after the last day", () => {
     expect(challengeDay("2026-11-24", "2027-03-01", 75)).toEqual({ status: "finished", day: 75, elapsedPercent: 100 })
+  })
+})
+
+describe("todayInZone and weekOfDay", () => {
+  it("reads the server's instant in the challenge's time zone, not UTC", () => {
+    // 03:30 UTC on Dec 12 is still Dec 11 in New York (UTC-5) but Dec 12 in London.
+    const instant = new Date("2026-12-12T03:30:00Z")
+    expect(todayInZone("America/New_York", instant)).toBe("2026-12-11")
+    expect(todayInZone("Europe/London", instant)).toBe("2026-12-12")
+  })
+
+  it("handles the DST changes: local midnight is the boundary either side", () => {
+    // DST starts 2026-03-08 (UTC-5 -> UTC-4): 04:30 UTC is 23:30 on the 7th, 05:30 UTC is 01:30 on the 8th.
+    expect(todayInZone("America/New_York", new Date("2026-03-08T04:30:00Z"))).toBe("2026-03-07")
+    expect(todayInZone("America/New_York", new Date("2026-03-08T05:30:00Z"))).toBe("2026-03-08")
+    // DST ends 2026-11-01 (UTC-4 -> UTC-5): 03:59 UTC is 23:59 on Oct 31.
+    expect(todayInZone("America/New_York", new Date("2026-11-01T03:59:00Z"))).toBe("2026-10-31")
+  })
+
+  it("numbers weeks the same way as the database: days 1-7 week 1, day 75 week 11", () => {
+    expect([1, 7, 8, 14, 15, 71, 75].map(weekOfDay)).toEqual([1, 1, 2, 2, 3, 11, 11])
   })
 })

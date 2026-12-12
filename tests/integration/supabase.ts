@@ -3,31 +3,9 @@ import { randomUUID } from "node:crypto"
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
-/**
- * Keys for the LOCAL stack, read from `supabase status` at test time so no key is ever written to a file.
- * The secret (service-role) key bypasses RLS: it is used here only to create synthetic users and to set up states
- * a client can't reach (an expired invite, a removed member). It must never appear in app code (T-002 criterion 4).
- */
-function localStack() {
-  let out: string
-  try {
-    out = execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
-  } catch {
-    throw new Error("Local Supabase isn't running. Start Docker Desktop, then run `npm run db:start`.")
-  }
-  const env: Record<string, string> = {}
-  for (const line of out.split("\n")) {
-    const match = line.match(/^([A-Z_]+)="?(.*?)"?$/)
-    if (match) env[match[1]] = match[2]
-  }
-  // CLI 3.x prints the new key names; older versions print ANON_KEY / SERVICE_ROLE_KEY.
-  const url = env.API_URL
-  const publicKey = env.PUBLISHABLE_KEY || env.ANON_KEY
-  const secretKey = env.SECRET_KEY || env.SERVICE_ROLE_KEY
-  if (!url || !publicKey || !secretKey) throw new Error("`supabase status -o env` didn't print the API URL and keys.")
-  return { url, publicKey, secretKey }
-}
+import { localStack } from "../support/local-stack"
 
+// The secret key bypasses RLS: used here only to create synthetic users and set up states a client can't reach.
 const stack = localStack()
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } }
 

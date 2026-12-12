@@ -1,155 +1,11 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
+
+import { contrastOf, expectPhoneRules } from "./support/phone-rules"
 
 const ROUTES = ["/today", "/friends", "/rankings", "/journey", "/profile", "/playground"] as const
 const SCREENSHOT_ROUTES = new Set<string>(ROUTES) // every route (review T-001 R3)
-const SCREENSHOT_DIR = "docs/screenshots/t101"
+const SCREENSHOT_DIR = "docs/screenshots/m1"
 
-/**
- * WCAG contrast between an element's text/icon color and the first opaque background behind it, measured in
- * the browser. Colors are painted on a canvas to get sRGB values, so oklch() theme tokens are handled too.
- */
-async function contrastOf(page: Page, selector: string) {
-  return page.evaluate((sel) => {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = 1
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!
-    const rgba = (color: string) => {
-      ctx.clearRect(0, 0, 1, 1)
-      ctx.fillStyle = "#000"
-      ctx.fillStyle = color
-      ctx.fillRect(0, 0, 1, 1)
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data)
-    }
-    const luminance = ([r, g, b]: number[]) =>
-      [r, g, b]
-        .map((v) => v / 255)
-        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
-    return Array.from(document.querySelectorAll(sel)).map((el) => {
-      // Composite the background stack: collect layers up to the first opaque one, then blend them from the
-      // bottom up (a 15%-tinted panel over a dark page is dark, not the solid tint color).
-      const layers: number[][] = []
-      let node: Element | null = el
-      while (node) {
-        const layer = rgba(getComputedStyle(node).backgroundColor)
-        if (layer[3] > 0) layers.push(layer)
-        if (layer[3] === 255) break
-        node = node.parentElement
-      }
-      let bg = layers.length && layers[layers.length - 1][3] === 255 ? layers.pop()! : rgba(getComputedStyle(document.documentElement).backgroundColor)
-      if (bg[3] === 0) bg = [255, 255, 255, 255]
-      for (const layer of layers.reverse()) {
-        const a = layer[3] / 255
-        bg = [0, 1, 2].map((i) => layer[i] * a + bg[i] * (1 - a)).concat(255)
-      }
-      // Blend a semi-transparent color over the background, as the eye sees it (e.g. text-muted-foreground/20).
-      const raw = rgba(getComputedStyle(el).color)
-      const alpha = raw[3] / 255
-      const fg = luminance(raw.slice(0, 3).map((c, i) => c * alpha + bg[i] * (1 - alpha)))
-      const back = luminance(bg)
-      return {
-        text: (el.textContent || el.getAttribute("aria-label") || el.tagName).trim().slice(0, 30),
-        ratio: Math.round(((Math.max(fg, back) + 0.05) / (Math.min(fg, back) + 0.05)) * 100) / 100,
-      }
-    })
-  }, selector)
-}
-
-/**
- * Every visible text on the page below the WCAG AA minimum: 4.5:1 for normal text, 3:1 for large text
- * (at least 24px, or at least 18.66px and bold). Text inside disabled controls is exempt (WCAG 1.4.3).
- * DESIGN_SYSTEM.md: "Validate contrast in both themes; don't assume defaults pass for every text size."
- */
-async function textContrastFailures(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = 1
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!
-    const rgba = (color: string) => {
-      ctx.clearRect(0, 0, 1, 1)
-      ctx.fillStyle = "#000"
-      ctx.fillStyle = color
-      ctx.fillRect(0, 0, 1, 1)
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data)
-    }
-    const luminance = ([r, g, b]: number[]) =>
-      [r, g, b]
-        .map((v) => v / 255)
-        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
-    const failures: { text: string; ratio: number; required: number }[] = []
-    for (const el of Array.from(document.body.querySelectorAll("*"))) {
-      const ownText = Array.from(el.childNodes)
-        .filter((n) => n.nodeType === Node.TEXT_NODE)
-        .map((n) => n.textContent ?? "")
-        .join("")
-        .trim()
-      if (!ownText) continue
-      const rect = el.getBoundingClientRect()
-      const style = getComputedStyle(el)
-      if (rect.width === 0 || rect.height === 0 || style.visibility === "hidden") continue
-      if (el.closest("[disabled]")) continue
-      // Composite the background stack: collect layers up to the first opaque one, then blend them from the
-      // bottom up (a 15%-tinted panel over a dark page is dark, not the solid tint color).
-      const layers: number[][] = []
-      let node: Element | null = el
-      while (node) {
-        const layer = rgba(getComputedStyle(node).backgroundColor)
-        if (layer[3] > 0) layers.push(layer)
-        if (layer[3] === 255) break
-        node = node.parentElement
-      }
-      let bg = layers.length && layers[layers.length - 1][3] === 255 ? layers.pop()! : rgba(getComputedStyle(document.documentElement).backgroundColor)
-      if (bg[3] === 0) bg = [255, 255, 255, 255]
-      for (const layer of layers.reverse()) {
-        const a = layer[3] / 255
-        bg = [0, 1, 2].map((i) => layer[i] * a + bg[i] * (1 - a)).concat(255)
-      }
-      // CSS opacity on the element or any ancestor fades the text too (e.g. a locked badge at opacity-50, T01b).
-      let opacity = 1
-      for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity)
-      const raw = rgba(style.color)
-      const alpha = (raw[3] / 255) * opacity
-      const fg = luminance(raw.slice(0, 3).map((c, i) => c * alpha + bg[i] * (1 - alpha)))
-      const back = luminance(bg)
-      const ratio = Math.round(((Math.max(fg, back) + 0.05) / (Math.min(fg, back) + 0.05)) * 100) / 100
-      const size = parseFloat(style.fontSize)
-      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700)
-      const required = large ? 3 : 4.5
-      if (ratio < required) failures.push({ text: ownText.slice(0, 40), ratio, required })
-    }
-    return failures
-  })
-}
-
-/** Every visible interactive element smaller than 44x44px (DESIGN_SYSTEM.md minimum target). */
-async function smallTargets(page: Page) {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll('a[href], button, input, select, textarea, summary, [role="button"]'))
-      .filter((el) => {
-        const r = el.getBoundingClientRect()
-        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"
-      })
-      .map((el) => {
-        const r = el.getBoundingClientRect()
-        const name = (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40)
-        return { name, width: Math.round(r.width), height: Math.round(r.height) }
-      })
-      .filter((t) => t.width < 44 || t.height < 44)
-  )
-}
-
-/** The phone rules every screen must meet: no sideways scroll, 44px targets, WCAG AA text contrast. */
-async function expectPhoneRules(page: Page) {
-  // Compare with the phone's real width, not window.innerWidth: mobile Chrome widens the layout viewport to fit
-  // content that is too wide, so innerWidth grows with the overflow and the difference stays 0 (found in T01b).
-  const phoneWidth = page.viewportSize()!.width
-  const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-  // Soft checks: one run reports every broken rule, not just the first.
-  expect.soft(pageWidth - phoneWidth, "horizontal overflow in px").toBeLessThanOrEqual(0)
-  expect.soft(await smallTargets(page), "controls smaller than 44x44px").toEqual([])
-  expect.soft(await textContrastFailures(page), "text below WCAG AA contrast").toEqual([])
-}
 
 for (const route of ROUTES) {
   test(`${route} fits the phone, has 44px targets and the right theme`, async ({ page }, testInfo) => {
@@ -191,22 +47,19 @@ test("the last content is never hidden behind the tab bar", async ({ page }) => 
   expect(gap, "space between the last content and the tab bar, px").toBeGreaterThanOrEqual(0)
 })
 
-test("Today follows the wireframe: streak beside the day, XP once, next check-in below", async ({ page }) => {
+test("Today follows the wireframe on real data: streak beside the day, XP once, next check-in below", async ({ page }) => {
+  // The shared member's challenge starts today (tests/e2e/support/seed.ts); no test completes their tasks.
   await page.goto("/today")
-  await expect(page.getByRole("note")).toContainText("Mock data")
+  await expect(page.getByText("Mock data")).toHaveCount(0) // Today is real now
   const progress = page.getByRole("region", { name: "Challenge progress" })
-  await expect(progress.getByText("Day 18 of 75")).toBeVisible()
-  await expect(progress.getByRole("status", { name: /^12 days? streak$/ })).toBeVisible() // Trophy StreakBadge
-  // T01 also showed today's XP in a Trophy PointsBadge ("35 XP today"); the total now appears only once.
-  await expect(page.getByRole("status", { name: /XP today/ })).toHaveCount(0)
+  await expect(progress.getByText("Day 1 of 75")).toBeVisible()
+  await expect(progress.getByRole("status", { name: /^0 days? streak$/ })).toBeVisible() // Trophy StreakBadge
   await expect(page.getByText(/^\d+\/\d+ XP$/)).toHaveCount(1)
-  await expect(page.getByText("35/100 XP")).toBeVisible()
+  await expect(page.getByText("0/100 XP")).toBeVisible()
+  await expect(page.getByText("Today: 0/8 completed")).toBeVisible()
   const card = page.getByLabel("Check-in milestones") // Trophy MilestoneCard
-  await expect(card.getByText("Badges Unlocked")).toBeVisible()
-  await expect(card.getByRole("list", { name: "Milestones" }).getByText(/^Day \d+:/)).toHaveText([
-    "Day 1: Baseline", "Day 7: First week", "Day 15: Habit review", "Day 25: One-third",
-  ])
-  await expect(card.getByRole("button")).toHaveCount(0) // no dead "See all" button
+  await expect(card.getByRole("list", { name: "Milestones" }).getByText(/^Day \d+:/)).toHaveText(["Day 1: Baseline"])
+  await expect(card.getByRole("button")).toHaveCount(0)
 })
 
 test("the playground renders all 17 Trophy components", async ({ page }) => {
