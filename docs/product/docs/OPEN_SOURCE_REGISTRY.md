@@ -3,7 +3,7 @@ Research checked 2026-12-11 for Trophy docs/catalog/license and selected platfor
 
 | Resource | Decision | Purpose / notes |
 |---|---|---|
-| [Trophy UI](https://github.com/trophyso/ui) | Adopt first; MIT confirmed | 17 React components, React 18+, Tailwind v4+, shadcn registry. No hosted Trophy service needed. Preserve LICENSE.md. |
+| [Trophy UI](https://github.com/trophyso/ui) | Adopted; MIT confirmed | All 17 components installed at commit `bf4d489d84833a1408fecba58b971337ef949f23` (audited 2026-12-11: published registry identical to that commit). Minimal theme unmodified. Local patches and license text: `THIRD_PARTY_NOTICES.md`. No hosted Trophy service. |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) | Adopt | Drawer, dialog, buttons, forms, tabs, skeletons; check installed version and transitive license |
 | [Next.js](https://github.com/vercel/next.js) | Adopt | App Router/PWA; use existing compatible version |
 | [Supabase](https://github.com/supabase/supabase) | Adopt | Auth, database, storage, realtime, cron; hosted quotas/pricing must be checked separately |
@@ -24,6 +24,7 @@ Research checked 2026-12-11 for Trophy docs/catalog/license and selected platfor
 | [Motion](https://github.com/motiondivision/motion), [Canvas Confetti](https://github.com/catdad/canvas-confetti) | Optional | Subtle celebrations only; prefer CSS if adequate |
 | [DiceBear](https://github.com/dicebear/dicebear) | Optional | Avatars; verify selected style license, avoid remote user identifiers |
 | [Sonner](https://github.com/emilkowalski/sonner) | Adopt if not already included | Feedback toasts |
+| [Recharts](https://github.com/recharts/recharts) | Adopted (T01b) | 3.11.3, MIT; required by Trophy points-chart. Paired with react-is 19.3.1 to match React 19 |
 | [Vitest](https://github.com/vitest-dev/vitest), [Playwright](https://github.com/microsoft/playwright) | Adopt | Unit, integration and browser testing |
 
 ## Audit checklist before code adoption

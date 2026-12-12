@@ -61,3 +61,60 @@ const xpFormat = new Intl.NumberFormat("en-US")
 export function formatXp(value: number): string {
   return xpFormat.format(value)
 }
+
+/** Trophy's UserMilestone shape (components/ui/milestone-card.tsx), with the fields LOCKED75 fills. */
+export interface CheckInMilestone {
+  id: string
+  /** Challenge day of the check-in (1-75) */
+  day: number
+  name: string
+  description: string
+  trigger: "metric"
+  achievedAt: string | null
+}
+
+/**
+ * One Trophy milestone per check-in day. A milestone counts only when its check-in was submitted (not when the
+ * day merely passes): CHALLENGE_RULES.md allows a check-in to be missed. achievedAt is the check-in's calendar day.
+ */
+export function toCheckInMilestones(
+  milestoneDays: number[],
+  labels: Record<number, string>,
+  checkedInDays: number[],
+  startDate: DateKey
+): CheckInMilestone[] {
+  const done = new Set(checkedInDays)
+  return [...milestoneDays]
+    .sort((a, b) => a - b)
+    .map((day) => ({
+      id: `check-in-day-${day}`,
+      day,
+      name: `Day ${day}: ${labels[day] ?? "Check-in"}`,
+      description: `Check-in on day ${day}`,
+      trigger: "metric" as const,
+      achievedAt: done.has(day) ? addDays(startDate, day - 1) : null,
+    }))
+}
+
+/**
+ * The next check-in still open: today's or a later one. A missed check-in whose day has passed is not "next";
+ * missing one is allowed and doesn't block later ones (CHALLENGE_RULES.md). Null when none are left.
+ */
+export function nextCheckIn(milestones: CheckInMilestone[], currentDay: number): CheckInMilestone | null {
+  return milestones.find((m) => m.achievedAt === null && m.day >= currentDay) ?? null
+}
+
+/**
+ * What Today's milestone card lists: every submitted check-in plus the next open one. Missed check-ins are left out
+ * here (the full list is Journey's, T09), but they never hide later earned ones (review T-101 R2).
+ */
+export function todayMilestones(milestones: CheckInMilestone[], currentDay: number): CheckInMilestone[] {
+  const next = nextCheckIn(milestones, currentDay)
+  return milestones.filter((m) => m.achievedAt !== null || m === next)
+}
+
+/** Fixed locale and UTC so the server and the phone print the same date (Trophy's default uses the device's). */
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+export function formatShortDate(isoDate: string): string {
+  return shortDate.format(new Date(isoDate))
+}

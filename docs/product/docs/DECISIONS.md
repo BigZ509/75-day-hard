@@ -39,5 +39,9 @@ No approved production budget, hosting account, credentials, exact dependency ve
 | D-007 | 2026-12-11 | Keep the documented T01 patches to copied Trophy files (fluid week cells, readable future captions and today icon, 44px action button). They exist only to meet the design system's 44px, contrast and no-horizontal-scroll rules | owner |
 | D-008 | 2026-12-11 | Trophy components are installed with the official shadcn CLI pinned to 4.24.1 (not @latest): dry run first, patched files protected from overwrite, installed files checked against commit bf4d489 | owner |
 | D-009 | 2026-12-11 | Each Trophy component is wired to the Supabase backend in the ticket that creates its data (T04 points, T07 streaks, T08 leaderboards, T09 milestones). points-boost is never shown in competitive mode | owner |
+| D-010 | 2026-12-11 | points-boost, points-levels-list and points-levels-timeline are installed but used only in the playground (competitive rules; levels are post-MVP) | proposed by Claude; owner to confirm |
+| D-011 | 2026-12-11 | Today: Trophy milestone-card shows the next check-in; the Trophy streak card leaves Today (playground now, Journey in T09); the streak stays compact at the top per the wireframe | proposed by Claude; owner to confirm |
+| D-012 | 2026-12-11 | react-is 19.3.1 is pinned explicitly next to recharts 3.11.3 (npm otherwise resolved react-is 16) | proposed by Claude; owner to confirm |
+| D-013 | 2026-12-11 | Trophy items are installed by the pinned CLI from local copies of the audited registry items, with only dependency references rewritten: their bare names resolve to shadcn's registry, and `https://ui.trophy.so/all` is not a valid single item for CLI 4.24.1 | recorded by Claude under D-008 (owner to confirm) |
 
 All challenge rules above (weights, dates, windows, consequences and the rest) remain proposed defaults until the group approves them.

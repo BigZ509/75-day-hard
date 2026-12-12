@@ -20,6 +20,8 @@ export interface MockToday {
   /** Days on which every slot was completed (perfect days), oldest first */
   perfectDays: DateKey[]
   longestStreak: number
+  /** Challenge days whose milestone check-in was submitted (days 1, 7 and 15 have passed by day 18) */
+  checkedInDays: number[]
   friends: MockFriend[]
 }
 
@@ -35,6 +37,7 @@ export const mockToday: MockToday = {
   completedSlotIds: ["movement", "nutrition", "hydration"],
   perfectDays: ["2026-11-24", "2026-11-25", "2026-11-27", ...streakDays],
   longestStreak: 12,
+  checkedInDays: [1, 7, 15],
   friends: [
     { name: "Avery", completed: 6 },
     { name: "Jordan", completed: 8 },

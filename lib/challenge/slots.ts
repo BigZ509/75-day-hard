@@ -36,3 +36,18 @@ export const SLOT_LABELS: Record<string, { title: string; requirement: string }>
   career: { title: "Career / skill", requirement: "60 min log" },
   personal_growth: { title: "Personal growth", requirement: "30 min log" },
 }
+
+/** Check-in days (kit contract). Milestones are independent of the perfect-day streak (CHALLENGE_RULES.md). */
+export const MILESTONE_DAYS: number[] = sampleChallenge.milestone_days
+
+/** Display copy for each check-in day, from CHALLENGE_RULES.md "Milestones" (proposed rules). */
+export const MILESTONE_LABELS: Record<number, string> = {
+  1: "Baseline",
+  7: "First week",
+  15: "Habit review",
+  25: "One-third",
+  38: "Midpoint checkpoint",
+  50: "Two-thirds",
+  60: "Final stretch",
+  75: "Recap",
+}
