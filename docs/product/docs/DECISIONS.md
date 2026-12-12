@@ -43,5 +43,9 @@ No approved production budget, hosting account, credentials, exact dependency ve
 | D-011 | 2026-12-11 | Today: Trophy milestone-card shows the next check-in; the Trophy streak card leaves Today (playground now, Journey in T09); the streak stays compact at the top per the wireframe | proposed by Claude; owner to confirm |
 | D-012 | 2026-12-11 | react-is 19.3.1 is pinned explicitly next to recharts 3.11.3 (npm otherwise resolved react-is 16) | proposed by Claude; owner to confirm |
 | D-013 | 2026-12-11 | Trophy items are installed by the pinned CLI from local copies of the audited registry items, with only dependency references rewritten: their bare names resolve to shadcn's registry, and `https://ui.trophy.so/all` is not a valid single item for CLI 4.24.1 | recorded by Claude under D-008 (owner to confirm) |
+| D-014 | 2026-12-11 | Sign-in by email one-time code (6 digits). Magic links are not used: on iPhone they open Safari, not the installed Home Screen app | owner |
+| D-015 | 2026-12-11 | Development backend is local Supabase in Docker via the Supabase CLI pinned as a dev dependency. No hosted project or paid provisioning yet | owner |
+| D-016 | 2026-12-11 | Database permissions (RLS) are proven by Vitest integration tests that sign in as real synthetic users against the local stack | owner |
+| D-017 | 2026-12-11 | Kit T02 is split: T-002 database, RLS and invite/join functions (no UI); T-102 sign-in screen, sessions, invite page, two-account browser test | owner |
 
 All challenge rules above (weights, dates, windows, consequences and the rest) remain proposed defaults until the group approves them.

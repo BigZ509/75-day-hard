@@ -127,6 +127,9 @@ npm run dev                       # http://localhost:3000 opens Today; component
 | Unit tests | `npm test` |
 | Phone-size browser tests + screenshots (builds the app first) | `npm run test:e2e` |
 | Lint, type check, production build | `npm run lint`, `npm run typecheck`, `npm run build` |
+| Local Supabase (needs Docker Desktop running; first start downloads a few GB) | `npm run db:start` / `npm run db:stop` |
+| Rebuild the local database from `supabase/migrations/` | `npm run db:reset` |
+| Database permission tests (real signed-in test users) | `npm run test:db` (local Supabase must be running) |
 
 ## Licenses
 - Trophy UI is MIT licensed (Copyright (c) 2026 Trophy). Copied components will keep their notice in a third-party notices file.

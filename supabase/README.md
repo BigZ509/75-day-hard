@@ -1,0 +1,22 @@
+# Supabase
+
+This directory holds the local configuration for your Supabase project, along with the migrations, functions, and seed data you add over time. Commit it to version control, but leave out local CLI state such as `.temp/` and any file with secrets, like `functions/.env`.
+
+Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
+
+[Supabase](https://supabase.com) is an open source Postgres development platform.
+
+## Rules for every new table migration (LOCKED75)
+Supabase's default privileges give `anon` and `authenticated` **all** privileges on every new table in `public`
+(this project does not change those defaults). Row-level security (RLS) only filters `SELECT`, `INSERT`, `UPDATE`
+and `DELETE`; `TRUNCATE`, `TRIGGER` and `REFERENCES` bypass it. So in the same migration that creates a table:
+
+1. `alter table ... enable row level security;` and add a policy for each operation clients may use.
+2. `revoke all on <table> from anon;` unless signed-out visitors truly need it.
+3. Revoke from `authenticated` everything it must not do directly, always including
+   `truncate, references, trigger`. Keep `select` (RLS filters rows) and grant writes per column if needed,
+   e.g. `grant update (handle) on public.profiles to authenticated;`.
+4. Change protected data (roles, scores, results) only through security-definer functions with
+   `set search_path = ''` that check `auth.uid()` themselves; revoke their `execute` from `public, anon`.
+5. Extend the privilege test in `tests/integration/groups-rls.test.ts` (the "final review F1" case) or add one like
+   it, so `npm run test:db` fails if a client role keeps a privilege it shouldn't.

@@ -6,7 +6,7 @@ Research checked 2026-12-11 for Trophy docs/catalog/license and selected platfor
 | [Trophy UI](https://github.com/trophyso/ui) | Adopted; MIT confirmed | All 17 components installed at commit `bf4d489d84833a1408fecba58b971337ef949f23` (audited 2026-12-11: published registry identical to that commit). Minimal theme unmodified. Local patches and license text: `THIRD_PARTY_NOTICES.md`. No hosted Trophy service. |
 | [shadcn/ui](https://github.com/shadcn-ui/ui) | Adopt | Drawer, dialog, buttons, forms, tabs, skeletons; check installed version and transitive license |
 | [Next.js](https://github.com/vercel/next.js) | Adopt | App Router/PWA; use existing compatible version |
-| [Supabase](https://github.com/supabase/supabase) | Adopt | Auth, database, storage, realtime, cron; hosted quotas/pricing must be checked separately |
+| [Supabase](https://github.com/supabase/supabase) | Adopted (T-002, local only) | Auth, database, storage, realtime, cron. Pinned: CLI `supabase` 3.6.0 (MIT, dev dependency, runs the local stack in Docker) and `@supabase/supabase-js` 2.120.0 (MIT). Hosted quotas/pricing must be checked separately before any hosted project |
 | [Lingo](https://github.com/sanidhyy/duolingo-clone) | Reference/adapt if audited | Progress and interactions only; previous MIT finding requires per-file recheck; no branded assets |
 | [StreakFlow](https://github.com/avinashchavan1/streakflow) | Reference/adapt if audited | Habits, score, progress; no full fork |
 | [BeHabit](https://github.com/sammarxz/behabit) | Reference/adapt if audited | Check-ins and habit history |
