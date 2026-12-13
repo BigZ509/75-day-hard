@@ -48,7 +48,8 @@ test("a new person signs in with an emailed code, names themselves and lands whe
 
 test("sign-in never sends people to another site, whatever ?next says", async ({ page }) => {
   await signInThroughUi(page, testEmail("redirect"), "Casey", "/today")
-  const evil = ["https://evil.example/steal", "//evil.example", "/\\evil.example", "/a/..//evil.example/steal", "/a/%2e%2e//evil.example"]
+  // Covers what the deferred safeNext unit exercise would: other sites, other schemes, and an empty value.
+  const evil = ["https://evil.example/steal", "//evil.example", "/\\evil.example", "/a/..//evil.example/steal", "/a/%2e%2e//evil.example", "javascript:alert(1)", ""]
   for (const next of evil) {
     await page.goto(`/sign-in?next=${encodeURIComponent(next)}`)
     await expect(page, next).toHaveURL("/today") // signed in: /sign-in forwards, but only within the site
