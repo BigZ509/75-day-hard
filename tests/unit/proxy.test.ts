@@ -19,7 +19,7 @@ vi.mock("@supabase/ssr", () => ({
   }),
 }))
 
-const { proxy } = await import("@/proxy")
+const { config, proxy } = await import("@/proxy")
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:55321"
@@ -49,5 +49,43 @@ describe("proxy", () => {
       const response = await proxy(new NextRequest(`http://localhost/sign-in?next=${encodeURIComponent(next)}`))
       expect(response.headers.get("location"), next).toBe(`http://localhost${next}`)
     }
+  })
+})
+
+describe("proxy without Supabase settings (production incident 2026-12-12)", () => {
+  beforeEach(() => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  })
+
+  it("fails closed with a clear 503 on every app page, never crashing and never letting anyone in", async () => {
+    for (const path of ["/", "/today", "/profile", "/sign-in", "/join/abc", "/challenge/rules"]) {
+      const response = await proxy(new NextRequest(`http://localhost${path}`))
+      expect(response.status, path).toBe(503)
+      expect(response.headers.get("cache-control"), path).toBe("no-store")
+      expect(response.headers.get("location"), path).toBeNull()
+      expect(await response.text(), path).toContain("LOCKED75 isn&#39;t available yet")
+    }
+  })
+
+  it("still renders the static component playground", async () => {
+    const response = await proxy(new NextRequest("http://localhost/playground"))
+    expect(response.status).toBe(200)
+    expect(response.headers.get("location")).toBeNull()
+  })
+})
+
+describe("proxy matcher (hotfix review R1)", () => {
+  // The matcher is a plain regular expression group, so it can be checked directly against paths.
+  const runsOn = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path)
+
+  it("runs for every page, including dynamic pages that end like a file name", () => {
+    for (const path of ["/", "/today", "/playground", "/join/abc", "/join/abc.png", "/join/abc.svg", "/join/abc.jpg"]) {
+      expect(runsOn(path), path).toBe(true)
+    }
+  })
+
+  it("skips only Next's own build assets", () => {
+    for (const path of ["/_next/static/chunks/app.js", "/_next/image", "/favicon.ico"]) expect(runsOn(path), path).toBe(false)
   })
 })
