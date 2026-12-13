@@ -161,6 +161,7 @@ test("an admin can find and change a future start date from Profile (review R2)"
   await signInThroughUi(page, testEmail("dana"), "Dana", "/profile")
   await page.getByLabel("Squad name").fill("Early Birds")
   await page.getByRole("button", { name: "Create squad" }).click()
+  await expect(page.getByRole("heading", { name: "Early Birds" })).toBeVisible() // the squad exists before setup opens
   await page.goto("/challenge/setup")
   const tomorrow = await page.getByLabel("Day 1").getAttribute("min").then((min) => {
     const d = new Date(`${min}T12:00:00Z`)
