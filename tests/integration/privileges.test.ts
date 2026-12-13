@@ -9,7 +9,7 @@ import { psql } from "./supabase"
  */
 const READABLE = [
   "activity_events", "challenge_rules", "challenges", "commitments", "daily_tasks", "group_members", "groups",
-  "point_ledger", "profiles", "rule_acceptances", "submissions",
+  "point_ledger", "profiles", "proof_photos", "rule_acceptances", "submissions",
 ]
 
 describe("privileges on every public table", () => {
