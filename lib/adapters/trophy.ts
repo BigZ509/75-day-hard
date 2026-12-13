@@ -37,6 +37,21 @@ export function currentStreak(perfectDays: DateKey[], today: DateKey): number {
   return count
 }
 
+/**
+ * True while any day of the current streak isn't final yet: today (still running) or a day closed less than 24 hours
+ * ago (D-027). The streak can still change until then, so the app labels it provisional (review 06 R2).
+ */
+export function streakIsProvisional(perfectDays: DateKey[], today: DateKey, finalDays: DateKey[]): boolean {
+  const perfect = new Set(perfectDays)
+  const final = new Set(finalDays)
+  let cursor = perfect.has(today) ? today : addDays(today, -1)
+  while (perfect.has(cursor)) {
+    if (!final.has(cursor)) return true
+    cursor = addDays(cursor, -1)
+  }
+  return false
+}
+
 export interface DailyProgress {
   completed: number
   total: number

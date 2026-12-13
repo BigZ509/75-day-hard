@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { currentStreak, dailyProgress, formatXp, toStreakPeriods } from "@/lib/adapters/trophy"
+import { currentStreak, dailyProgress, formatXp, streakIsProvisional, toStreakPeriods } from "@/lib/adapters/trophy"
 import { DAILY_MAX_XP, SLOTS } from "@/lib/challenge/slots"
 import { mockToday } from "@/lib/mock/today"
 
@@ -52,5 +52,20 @@ describe("formatXp", () => {
   it("formats with a fixed locale so server and phone render the same digits", () => {
     expect(formatXp(1250)).toBe("1,250")
     expect(formatXp(35)).toBe("35")
+  })
+})
+
+describe("streakIsProvisional (review 06 R2)", () => {
+  const today = "2026-12-12"
+  it("is provisional while any day of the streak isn't final, and not once they all are", () => {
+    const perfect = ["2026-12-09", "2026-12-10", "2026-12-11"]
+    expect(streakIsProvisional(perfect, today, ["2026-12-09", "2026-12-10"])).toBe(true) // yesterday closed < 24h ago
+    expect(streakIsProvisional(perfect, today, perfect)).toBe(false)
+    expect(streakIsProvisional([...perfect, today], today, perfect)).toBe(true) // today is still running
+  })
+
+  it("ignores days outside the current streak, and is false with no streak", () => {
+    expect(streakIsProvisional(["2026-12-01", "2026-12-11"], today, ["2026-12-11"])).toBe(false) // Dec 1 isn't in the run
+    expect(streakIsProvisional([], today, [])).toBe(false)
   })
 })

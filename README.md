@@ -6,7 +6,7 @@ app rewards **consistency with agreed commitments**, not body changes, income, o
 
 Inspired by 75 Hard, but a custom challenge, not the official program, and not medical advice.
 
-> **Status: early preview, local only.** Milestone 1 works end to end on a local Supabase stack: email-code sign-in, private squads with invite links, challenge setup, personal goals with admin approval, a daily checklist that scores XP, and a squad feed. Photo proof, rankings and notifications come next.
+> **Status: early preview.** Milestone 1 (sign-in, squads, challenge setup, goals, daily checklist with XP, squad feed) runs in production. Milestone 2 works end to end on a local Supabase stack: photo proof (shared with the squad or private), daily closure with perfect days and streaks, weekly rankings, the Journey calendar with private milestone check-ins and the day-75 recap, and live in-app notifications. OS push notifications, disputes and consequences come in Milestone 3.
 > The app shows **mock data only**: no accounts, database or real progress yet. Challenge rules below are
 > **proposed defaults** until the group approves them.
 
@@ -82,12 +82,12 @@ no Trophy account or hosted service is used.
 | T01 | App shell and Trophy component spike (mock data) | Done |
 | T02 | Accounts, private group, membership and security rules | Done (M1) |
 | T03 | Challenge setup and commitments | Done (M1) |
-| T04 | First real flow: photo task, from upload to points | Partly (M1: daily tasks and XP for the six non-photo slots; photo proof next) |
+| T04 | First real flow: photo task, from upload to points | Done (M2) |
 | T05 | All task types, offline drafts and retries | Planned |
-| T06 | Group feed and notifications | Partly (M1: squad feed; notifications next) |
-| T07 | Daily closure, streaks and disputes | Planned |
-| T08 | Weekly rankings and consequences | Planned |
-| T09 | Journey calendar and milestones | Planned |
+| T06 | Group feed and notifications | Partly (M1 feed; M2 in-app notifications and live updates; OS push in M3) |
+| T07 | Daily closure, streaks and disputes | Partly (M2: closure, perfect days, streaks; disputes in M3) |
+| T08 | Weekly rankings and consequences | Partly (M2: rankings; consequences in M3) |
+| T09 | Journey calendar and milestones | Done (M2) |
 | T10 | PWA install and real-device hardening | Planned |
 | T11 | Release verification | Planned |
 
@@ -120,6 +120,7 @@ Requires Node 24 and npm 11.
 npm install
 npx playwright install chromium   # first time only, for the phone tests
 npm run dev                       # http://localhost:3000 opens Today; components at /playground
+npm run dev:phone                 # the same, reachable from a phone on your Wi-Fi (prints the address)
 ```
 
 | Check | Command |

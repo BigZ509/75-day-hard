@@ -119,7 +119,7 @@ test("tabs navigate and mark the current page", async ({ page }) => {
   await page.getByRole("link", { name: "Ranks" }).click()
   await expect(page).toHaveURL(/\/rankings$/)
   await expect(page.getByRole("link", { name: "Ranks" })).toHaveAttribute("aria-current", "page")
-  await expect(page.getByText("Not built yet: arrives in T08")).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Ranks" })).toBeVisible() // built in M2 stage C
 })
 
 test("the theme toggle switches light and dark", async ({ page }) => {

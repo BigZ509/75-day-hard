@@ -9,9 +9,10 @@ const env = Object.fromEntries(
 )
 const url = env.API_URL
 const key = env.PUBLISHABLE_KEY || env.ANON_KEY
+const secret = env.SECRET_KEY || env.SERVICE_ROLE_KEY // server-only: used by the photo proof route alone (D-028)
 if (!url || !key) {
   console.error("Local Supabase isn't running. Start Docker Desktop, then `npm run db:start`.")
   process.exit(1)
 }
-writeFileSync(".env.local", `NEXT_PUBLIC_SUPABASE_URL=${url}\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${key}\n`)
-console.log(`Wrote .env.local (${url}, publishable key only).`)
+writeFileSync(".env.local", `NEXT_PUBLIC_SUPABASE_URL=${url}\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${key}\n# Server only (never NEXT_PUBLIC_): stores checked photo proof (D-028)\nSUPABASE_SECRET_KEY=${secret}\n`)
+console.log(`Wrote .env.local (${url}; publishable key, plus the secret key for the server-only photo route).`)

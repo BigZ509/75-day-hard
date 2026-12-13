@@ -60,7 +60,7 @@ describe("get_today", () => {
     expect(await today(bob)).toEqual([])
   })
 
-  it("creates the member's 8 tasks once from their approved goals; photo slots are locked", async () => {
+  it("creates the member's 8 tasks once from their approved goals; photo slots are open (M2, D-028)", async () => {
     await admin.from("challenges").update({ start_date: todayNY() }).eq("id", challengeId)
     const first = await today(bob)
     const again = await today(bob)
@@ -68,7 +68,7 @@ describe("get_today", () => {
     expect(again.map((t) => t.id).sort()).toEqual(first.map((t) => t.id).sort()) // idempotent
     expect(first.every((t) => t.day_index === 1 && t.status === "open")).toBe(true)
     for (const t of first) expect(t.xp, t.slot_id).toBe(XP[t.slot_id])
-    expect(first.filter((t) => t.locked_reason).map((t) => t.slot_id).sort()).toEqual(["movement", "workout"])
+    expect(first.filter((t) => t.locked_reason)).toEqual([])
     expect(task(first, "reading").target).toBe("10 pages")
   })
 
@@ -157,10 +157,11 @@ describe("complete_task", () => {
     expect((await bob.client.from("point_ledger").select("id").eq("daily_task_id", task(tasks, "nutrition").id)).data).toEqual([])
   })
 
-  it("can't complete the photo slots yet (D-020)", async () => {
+  it("needs real photo proof for the photo slots: plain fields or a made-up intent are refused", async () => {
     const tasks = await today(bob)
     for (const slot of ["workout", "movement"]) {
-      expect((await complete(bob, task(tasks, slot).id, {})).error?.message).toBe("photo_required")
+      expect((await complete(bob, task(tasks, slot).id, {})).error?.message).toBe("invalid_fields")
+      expect((await complete(bob, task(tasks, slot).id, { intent_id: randomUUID(), shared: true })).error?.message).toBe("invalid_proof")
     }
   })
 
@@ -188,7 +189,7 @@ describe("complete_task", () => {
     expect((await complete(bob, task(tasks, "personal_growth").id, { minutes: 45, note: "Extra" })).data).toMatchObject({ xp: 10 })
   })
 
-  it("never lets a day go past 100 XP: all six completable slots give 65", async () => {
+  it("never lets a day go past 100 XP: the six non-photo slots give 65", async () => {
     const tasks = await today(bob)
     const fields: Record<string, unknown> = {
       nutrition: { note: "Meal prep" },
