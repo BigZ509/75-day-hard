@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { PhotoProofField } from "@/components/domain/photo-proof-field"
 import { TaskList, type TaskRow } from "@/components/domain/task-list"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -10,6 +11,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { completeTask, type CompleteState } from "@/features/today/actions"
+import { taskErrorMessage } from "@/lib/challenge/task-errors"
+import { newId } from "@/lib/util/id"
 import type { TodayTask } from "@/features/today/queries"
 import { SLOT_LABELS } from "@/lib/challenge/slots"
 
@@ -46,7 +49,7 @@ export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
 function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string) => void }) {
   const [state, action, pending] = React.useActionState(completeTask, {} as CompleteState)
   // One key per drawer opening: a double tap or a retry sends the same key, so it can only score once.
-  const [idempotencyKey] = React.useState(() => crypto.randomUUID())
+  const [idempotencyKey] = React.useState(() => newId()) // works on plain-http phone pages too (review R3)
   const [values, setValues] = React.useState<Record<string, string>>(() => (task.minutes ? { minutes: String(task.minutes) } : ({} as Record<string, string>)))
   const label = SLOT_LABELS[task.slotId]?.title ?? task.slotId
   const kind = task.evidence[0]
@@ -70,10 +73,42 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
         return { minutes: Number(values.minutes), note: values.note ?? "" }
     }
   }
+  // Photo tasks (D-026, D-028): the checked upload happens first, then the completion refers to it.
+  const [photo, setPhoto] = React.useState<File | null>(null)
+  const [shared, setShared] = React.useState(true)
+  const [uploadError, setUploadError] = React.useState("")
+  const [uploading, startUpload] = React.useTransition()
+  const [photoSent, setPhotoSent] = React.useState(false) // upload done, completion being saved
+
   // The fields are built at submit time from the button pressed (React passes the submitter's name/value).
   const submit = (form: FormData) => {
-    form.set("fields", JSON.stringify(fields(form.get("mode") === "confirm")))
-    action(form)
+    if (kind !== "photo") {
+      form.set("fields", JSON.stringify(fields(form.get("mode") === "confirm")))
+      action(form)
+      return
+    }
+    if (!photo) {
+      setUploadError("Take or choose a photo first.")
+      return
+    }
+    setUploadError("")
+    setPhotoSent(false)
+    startUpload(async () => {
+      const body = new FormData()
+      body.set("taskId", task.id)
+      body.set("file", photo)
+      const response = await fetch("/api/proof", { method: "POST", body }).catch(() => null)
+      const result = response ? ((await response.json().catch(() => ({}))) as { intentId?: string; error?: string }) : {}
+      if (!response?.ok || !result.intentId) {
+        setUploadError(taskErrorMessage({ message: result.error ?? "upload_failed" }))
+        return
+      }
+      form.set("fields", JSON.stringify({ intent_id: result.intentId, shared }))
+      setPhotoSent(true)
+      // After an await we're outside the transition; dispatch in a new one so `pending` ("Saving…") tracks the
+      // completion too (review 07 R1).
+      React.startTransition(() => action(form))
+    })
   }
 
   return (
@@ -99,6 +134,30 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
         <Field id="count" label="Glasses or bottles" type="number" value={values.count} onChange={set("count")} />
       ) : kind === "written_response" ? (
         <Field id="text" label="Your reflection" multiline value={values.text} onChange={set("text")} />
+      ) : kind === "photo" ? (
+        <>
+          {/* Locked while sending: the photo and the sharing choice that go out must be the ones on screen (review 03 R1). */}
+          <PhotoProofField onChange={setPhoto} disabled={uploading || pending} />
+          <label className="group has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-60 relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 has-[:focus-visible]:ring-[3px]">
+            {/* The real checkbox covers the whole row (44px target); the box on the right shows its state. */}
+            <input
+              type="checkbox"
+              checked={shared}
+              onChange={(event) => setShared(event.target.checked)}
+              disabled={uploading || pending}
+              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg opacity-0"
+            />
+            <span>
+              <span className="block font-medium">Share with squad</span>
+              <span className="text-muted-foreground block text-sm">Off keeps this photo private to you.</span>
+            </span>
+            <span aria-hidden="true" className="border-primary group-has-[:checked]:bg-primary flex size-5 shrink-0 items-center justify-center rounded border">
+              <svg viewBox="0 0 16 16" className="text-primary-foreground size-3.5 opacity-0 group-has-[:checked]:opacity-100" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M3 8.5 6.5 12 13 4.5" />
+              </svg>
+            </span>
+          </label>
+        </>
       ) : kind === "journal_or_photo" ? (
         <Field id="note" label="What you ate" hint="A short meal log is enough." multiline value={values.note} onChange={set("note")} />
       ) : (
@@ -108,13 +167,13 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
         </>
       )}
 
-      {state.error ? (
+      {state.error || uploadError ? (
         <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
+          <AlertDescription>{uploadError || state.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" name="mode" value="fields" className="h-11 w-full" disabled={pending}>
-        {pending ? "Saving…" : "Mark done"}
+      <Button type="submit" name="mode" value="fields" className="h-11 w-full" disabled={pending || uploading || (kind === "photo" && !photo)}>
+        {uploading && !photoSent ? "Sending photo…" : uploading || pending ? "Saving…" : "Mark done"}
       </Button>
       {kind === "counter_or_confirmation" ? (
         <Button type="submit" name="mode" value="confirm" variant="outline" className="h-11 w-full" disabled={pending}>

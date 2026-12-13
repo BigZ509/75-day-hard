@@ -68,8 +68,13 @@ export default async function TodayPage() {
             <CardTitle>
               <h2>Challenge complete</h2>
             </CardTitle>
-            <CardDescription>All 75 days are done. The recap arrives with the Journey tab.</CardDescription>
+            <CardDescription>All 75 days are done. Your recap is on the Journey tab.</CardDescription>
           </CardHeader>
+          <CardContent>
+            <Button asChild className="h-11 w-full">
+              <Link href="/journey">See your recap</Link>
+            </Button>
+          </CardContent>
         </Card>
       ) : (
         <ActiveDay today={today} startDate={ctx.challenge.startDate} />
@@ -80,7 +85,7 @@ export default async function TodayPage() {
 
 function ActiveDay({ today, startDate }: { today: NonNullable<Awaited<ReturnType<typeof getTodayData>>>; startDate: string }) {
   const completed = today.tasks.filter((t) => t.done).length
-  const milestones = todayMilestones(toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, [], startDate), today.day)
+  const milestones = todayMilestones(toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, today.checkedInDays, startDate), today.day)
   return (
     <>
       <ChallengeProgress
@@ -92,8 +97,10 @@ function ActiveDay({ today, startDate }: { today: NonNullable<Awaited<ReturnType
       />
       {today.streak === 0 ? (
         <p className="text-muted-foreground -mt-3 text-sm">
-          Perfect days (every slot done) start the streak. The photo slots unlock in the next batch.
+          Perfect days (every slot done) start the streak. Each day closes at midnight.
         </p>
+      ) : today.streakProvisional ? (
+        <p className="text-muted-foreground -mt-3 text-sm">Streak is provisional: each day becomes final 24 hours after it closes.</p>
       ) : null}
 
       {/* Unfinished tasks come before charts and status (DESIGN_SYSTEM.md, Today layout). */}
@@ -105,7 +112,7 @@ function ActiveDay({ today, startDate }: { today: NonNullable<Awaited<ReturnType
         This week {today.xpWeek} XP · Total {today.xpTotal} XP
       </p>
 
-      {/* Upcoming check-in (Trophy MilestoneCard). Check-ins themselves arrive with the Journey tab (T09). */}
+      {/* Check-in milestones (Trophy MilestoneCard); members check in on the Journey tab (M2 stage D1). */}
       <MilestoneCard aria-label="Check-in milestones" milestones={milestones} highlightedMilestones={milestones.slice(-3)} />
     </>
   )

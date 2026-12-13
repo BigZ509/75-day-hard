@@ -1,6 +1,9 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test"
+import sharp from "sharp"
 
+import { closeDaysFor, finishChallengeFor } from "./support/admin"
 import { signInThroughUi, testEmail } from "./support/auth"
+import { seedReadyChallenge } from "./support/seed"
 import { expectPhoneRules } from "./support/phone-rules"
 
 /**
@@ -10,6 +13,8 @@ import { expectPhoneRules } from "./support/phone-rules"
 test.use({ storageState: { cookies: [], origins: [] } })
 
 const SHOTS = "docs/screenshots/m1"
+/** Screens new in Milestone 2 go to their own folder (plan stage F). */
+const M2_SCREENS = new Set(["photo-proof-drawer", "friends-day-closed", "rankings-week", "rankings-final", "journey-checkin", "journey-checkin-unlocked", "journey", "journey-perfect-day", "friends-live", "journey-recap"])
 
 async function personPage(browser: Browser, info: TestInfo) {
   const context = await browser.newContext({ ...info.project.use, storageState: { cookies: [], origins: [] } })
@@ -18,7 +23,7 @@ async function personPage(browser: Browser, info: TestInfo) {
 
 async function check(page: Page, info: TestInfo, name: string) {
   await expectPhoneRules(page)
-  await page.screenshot({ path: `${SHOTS}/${name}-${info.project.name}.png` })
+  await page.screenshot({ path: `${M2_SCREENS.has(name) ? "docs/screenshots/m2" : SHOTS}/${name}-${info.project.name}.png` })
 }
 
 test("Alice and Bob set up a challenge together, then Bob completes tasks and both see the progress", async ({ page: alice, browser }, info) => {
@@ -33,7 +38,8 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
 
   // Bob joins before the challenge exists: he waits for Alice.
   const bob = await personPage(browser, info)
-  await signInThroughUi(bob, testEmail("bob"), "Bob", invite)
+  const bobEmail = testEmail("bob")
+  await signInThroughUi(bob, bobEmail, "Bob", invite)
   await bob.getByRole("button", { name: "Join squad" }).click()
   await expect(bob).toHaveURL("/profile?joined=1") // the join has finished
   await bob.goto("/today")
@@ -78,17 +84,18 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await expect(alice.getByText("No goals are waiting for approval.")).toBeVisible()
 
   await bob.goto("/challenge/goals")
-  await expect(bob.getByRole("status")).toContainText("Approved, in effect from week 1.")
+  await expect(bob.getByRole("status").filter({ hasText: "Approved, in effect from week 1." })).toBeVisible()
   await alice.goto("/challenge/goals")
-  await expect(alice.getByRole("status")).toContainText("self-approved as admin")
+  await expect(alice.getByRole("status").filter({ hasText: "self-approved as admin" })).toBeVisible()
   await bob.goto("/today")
   await expect(bob.getByRole("list", { name: "Setup steps" })).toHaveCount(0) // setup done
 
-  // D: Bob's day 1. Eight tasks; the photo slots are locked (D-020).
+  // D: Bob's day 1. Eight tasks.
   await expect(bob.getByText("Day 1 of 75")).toBeVisible()
   await expect(bob.getByTestId("task-status")).toHaveCount(8)
-  await expect(bob.getByRole("button", { name: /Workout/ })).toHaveCount(0) // locked rows aren't buttons
-  await expect(bob.getByText("Photo proof coming soon · 20 XP")).toBeVisible()
+  // M2: workout and movement are unlocked (photo proof, D-028), so they're tappable like the others.
+  await expect(bob.getByRole("button", { name: /^Workout/ })).toBeVisible()
+  await expect(bob.getByText("Photo required · 20 XP")).toBeVisible()
   await check(bob, info, "today-active")
 
   // Reading: book, amount, one takeaway.
@@ -103,10 +110,23 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await expect(drawer).toBeHidden()
   await expect(bob.getByText("10/100 XP")).toBeVisible()
 
+  // M2 stage E: Alice watches Friends while Bob completes Hydration. She gets a live message and the new line within
+  // 5 seconds, with no reload, and her unread count goes up.
+  await alice.goto("/friends")
+  await expect(alice.locator('[data-live="ready"]')).toHaveCount(1, { timeout: 15_000 })
+  const aliceUrlBefore = alice.url()
   // Hydration: a count.
   await bob.getByRole("button", { name: /^Hydration/ }).click()
   await bob.getByRole("dialog", { name: "Hydration" }).getByLabel("Glasses or bottles").fill("8")
   await bob.getByRole("dialog", { name: "Hydration" }).getByRole("button", { name: "Mark done" }).click()
+  await expect(alice.getByRole("status").filter({ hasText: "Bob completed Hydration" })).toBeVisible({ timeout: 5000 })
+  await expect(alice.getByRole("list", { name: "Squad activity" }).getByText("Bob completed Hydration", { exact: true })).toBeVisible({ timeout: 5000 })
+  expect(alice.url()).toBe(aliceUrlBefore)
+  await expect(alice.getByRole("link", { name: /^Friends, \d+ unread$/ })).toBeVisible()
+  await check(alice, info, "friends-live")
+  await alice.getByRole("button", { name: /^Mark \d+ read$/ }).click()
+  await expect(alice.getByRole("link", { name: "Friends", exact: true })).toBeVisible() // no unread count any more
+  await expect(alice.getByText("New", { exact: true })).toHaveCount(0)
   await expect(bob.getByText("15/100 XP")).toBeVisible()
   await expect(bob.getByText("Today: 2/8 completed")).toBeVisible()
 
@@ -130,6 +150,121 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await expect(reflection).toBeHidden()
   await expect(bob.getByText("20/100 XP")).toBeVisible()
 
+  // M2 stage A: photo proof through the real upload route (checked and stripped on the server, D-028).
+  await bob.getByRole("button", { name: /^Workout/ }).click()
+  const workout = bob.getByRole("dialog", { name: "Workout" })
+  await workout.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/workout-with-exif.jpg")
+  await expect(workout.getByRole("img", { name: "Your photo, ready to send" })).toBeVisible()
+  await expect(workout.getByRole("checkbox", { name: /Share with squad/ })).toBeChecked() // shared by default (D-026)
+  await check(bob, info, "photo-proof-drawer")
+  // Hold the upload so we can see the form while it's sending: the sharing choice and the photo are locked, so what
+  // goes out is what's on screen (review 03 R1).
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await bob.route("**/api/proof", async (route) => {
+    await held
+    await route.continue()
+  })
+  await workout.getByRole("button", { name: "Mark done" }).click()
+  await expect(workout.getByRole("button", { name: "Sending photo…" })).toBeDisabled()
+  await expect(workout.getByRole("checkbox", { name: /Share with squad/ })).toBeDisabled()
+  await expect(workout.getByRole("button", { name: "Choose photo" })).toBeDisabled()
+  release()
+  await expect(workout).toBeHidden()
+  await bob.unroute("**/api/proof")
+  await expect(bob.getByText("40/100 XP")).toBeVisible()
+
+  await bob.getByRole("button", { name: /^Movement/ }).click()
+  const movement = bob.getByRole("dialog", { name: "Movement" })
+  // After the upload, the completion itself shows "Saving…" with everything still locked (review 07 R1). The server
+  // action is a POST to this page; hold it, and make sure React never warns about an action outside a transition.
+  const actionWarnings: string[] = []
+  bob.on("console", (m) => m.text().includes("outside of a transition") && actionWarnings.push(m.text()))
+  let releaseSave!: () => void
+  const saveHeld = new Promise<void>((resolve) => (releaseSave = resolve))
+  await bob.route("**/today", async (route) => {
+    if (route.request().method() === "POST" && route.request().headers()["next-action"]) await saveHeld
+    await route.fallback()
+  })
+  // The upload route: a non-image on Bob's own open task is refused after decoding; a task that isn't his is refused
+  // before any image work (review R5).
+  const movementId = (await movement.locator('input[name="taskId"]').getAttribute("value"))!
+  const notImage = { name: "fake.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not an image") }
+  const fake = await bob.request.post("/api/proof", { multipart: { taskId: movementId, file: notImage } })
+  expect([fake.status(), (await fake.json()).error]).toEqual([400, "not_an_image"])
+  const notHis = await bob.request.post("/api/proof", { multipart: { taskId: "00000000-0000-0000-0000-000000000000", file: notImage } })
+  expect([notHis.status(), (await notHis.json()).error]).toEqual([403, "forbidden"])
+  await movement.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/workout-with-exif.jpg")
+  await movement.getByRole("checkbox", { name: /Share with squad/ }).uncheck() // this one stays private
+  await movement.getByRole("button", { name: "Mark done" }).click()
+  await expect(movement.getByRole("button", { name: "Saving…" })).toBeDisabled()
+  await expect(movement.getByRole("checkbox", { name: /Share with squad/ })).toBeDisabled()
+  releaseSave()
+  await expect(movement).toBeHidden()
+  await bob.unroute("**/today")
+  expect(actionWarnings).toEqual([])
+  await expect(bob.getByText("55/100 XP")).toBeVisible()
+
+  // M2 stage F: Bob finishes the last three, so day 1 is a perfect day (criterion 4).
+  for (const [slot, fill] of [
+    ["Nutrition", async (d: ReturnType<Page["getByRole"]>) => d.getByLabel("What you ate").fill("Oats, chicken, rice")],
+    ["Career / skill", async (d: ReturnType<Page["getByRole"]>) => { await d.getByLabel("Minutes").fill("120"); await d.getByLabel("What you worked on").fill("Algorithms") }],
+    ["Personal growth", async (d: ReturnType<Page["getByRole"]>) => { await d.getByLabel("Minutes").fill("120"); await d.getByLabel("What you worked on").fill("Guitar") }],
+  ] as const) {
+    await bob.getByRole("button", { name: new RegExp(`^${slot.replace("/", "\\/")}`) }).click()
+    const drawer = bob.getByRole("dialog", { name: slot })
+    await fill(drawer)
+    await drawer.getByRole("button", { name: "Mark done" }).click()
+    await expect(drawer).toBeHidden()
+  }
+  await expect(bob.getByText("100/100 XP")).toBeVisible()
+
+  // Signed-out callers never reach the upload route.
+  const signedOut = await (await browser.newContext({ ...info.project.use, storageState: { cookies: [], origins: [] } })).request.post("/api/proof", {
+    multipart: { taskId: "x", file: { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from("x") } },
+    maxRedirects: 0,
+  })
+  expect(signedOut.status()).toBe(307) // the proxy sends signed-out callers to sign-in before the route runs
+  expect(signedOut.headers()["location"]).toContain("/sign-in?next=%2Fapi%2Fproof")
+
+  // M2 stage D1: day 1 is a milestone. Bob checks in on Journey; the celebration appears only after the save.
+  await bob.goto("/journey")
+  await expect(bob.getByRole("heading", { name: "Day 1 check-in: Baseline" })).toBeVisible()
+  await expect(bob.getByRole("listitem", { name: /^Day 1, today, check-in day$/ })).toBeVisible()
+  await bob.getByLabel("What did you accomplish?").fill("Set up my goals")
+  await bob.getByLabel("What got in the way?").fill("Late start")
+  await bob.getByLabel("What progress can you measure?").fill("55 XP on day 1")
+  await bob.getByLabel("What will you adjust next?").fill("Start earlier")
+  // While a chosen photo is still being prepared, saving waits: it must never save without it (review 18 R2). A large
+  // photo on a 20x slower CPU keeps the preparation visible long enough to check.
+  const bigPhoto = info.outputPath("big-photo.jpg")
+  await sharp({ create: { width: 4000, height: 3000, channels: 3, background: "#808080", noise: { type: "gaussian", mean: 128, sigma: 60 } } }).jpeg().toFile(bigPhoto)
+  const cpu = await bob.context().newCDPSession(bob)
+  await cpu.send("Emulation.setCPUThrottlingRate", { rate: 20 })
+  await bob.locator('input[aria-label="Choose photo"]').setInputFiles(bigPhoto) // private (D2)
+  await expect(bob.getByRole("button", { name: "Preparing photo…" })).toBeDisabled()
+  await cpu.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+  await expect(bob.getByRole("img", { name: "Your photo, ready to send" })).toBeVisible({ timeout: 30_000 })
+  await check(bob, info, "journey-checkin")
+  // A failed upload keeps every answer for the retry (review 18 R1).
+  await bob.route("**/api/proof", (route) => route.fulfill({ status: 502, json: { error: "storage_failed" } }))
+  await bob.getByRole("button", { name: "Save check-in" }).click()
+  await expect(bob.getByText("Couldn't save the photo. Check your connection and try again.")).toBeVisible()
+  await expect(bob.getByLabel("What got in the way?")).toHaveValue("Late start")
+  await expect(bob.getByLabel("What will you adjust next?")).toHaveValue("Start earlier")
+  await bob.unroute("**/api/proof")
+  await bob.getByRole("button", { name: "Save check-in" }).click()
+  const unlocked = bob.getByRole("dialog")
+  await expect(unlocked).toContainText("Day 1: Baseline")
+  await check(bob, info, "journey-checkin-unlocked")
+  await unlocked.getByRole("button", { name: "Close" }).first().click()
+  await expect(bob.getByRole("heading", { name: "Day 1 check-in: Baseline" })).toHaveCount(0) // done: the form is gone
+  const checkinPhoto = bob.getByRole("img", { name: "Your day 1 check-in photo" })
+  await expect(checkinPhoto).toBeVisible()
+  await expect.poll(() => checkinPhoto.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  const checkinPhotoUrl = (await checkinPhoto.getAttribute("src"))!
+  await check(bob, info, "journey")
+
   // From Profile, Bob can always get back to his goals (review R2). The challenge started today, so the dates are fixed.
   await bob.goto("/profile")
   await expect(bob.getByRole("link", { name: "Challenge dates and time zone" })).toHaveCount(0)
@@ -145,16 +280,73 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   for (const line of ["Bob completed Reflection", "Bob completed Hydration", "Bob completed Reading", "Bob's goals were approved", "Your goals were approved", "Bob joined the squad", "You started the squad"]) {
     await expect(feed.getByText(line, { exact: true })).toBeVisible()
   }
-  await expect(feed.getByText("+10 XP")).toBeVisible()
+  await expect(feed.getByText("+10 XP")).toHaveCount(2) // Reading and Personal growth
+  // The shared workout photo shows as a loaded thumbnail; the private movement photo doesn't show at all (D-026).
+  const thumb = feed.getByRole("img", { name: "Bob's Workout photo" })
+  await expect(thumb).toBeVisible()
+  await expect.poll(() => thumb.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(feed.getByRole("img", { name: "Bob's Movement photo" })).toHaveCount(0)
+  await expect(feed.getByText("Bob completed Movement", { exact: true })).toBeVisible()
+  await expect(feed.getByText("Bob reached the day 1 milestone", { exact: true })).toBeVisible()
+  await expect(alice.getByText("Late start")).toHaveCount(0) // check-in answers are private to Bob
+  expect((await alice.request.get(checkinPhotoUrl)).status()).toBe(404) // and so is the check-in photo, even for the admin
+
+  // Photos are served by /api/photo, which re-checks access on every request (review R1/R2): Alice yes, never cached.
+  const photoUrl = (await thumb.getAttribute("src"))!
+  const forAlice = await alice.request.get(photoUrl)
+  expect([forAlice.status(), forAlice.headers()["content-type"], forAlice.headers()["cache-control"]]).toEqual([200, "image/jpeg", "private, no-store"])
   await expect(alice.getByText("Small habits compound.")).toHaveCount(0) // Bob's reading takeaway stays private
   await check(alice, info, "friends-feed")
+
+  // M2 stage C: this week's standings. Totals only; Bob leads with 55 XP, Alice (no tasks done) is second.
+  await alice.goto("/rankings")
+  await expect(alice.getByRole("heading", { name: "Week 1 (this week)" })).toBeVisible()
+  await expect(alice.getByText("Provisional", { exact: true })).toBeVisible()
+  const ranks = alice.getByRole("list", { name: "Leaderboard rankings" })
+  await expect(ranks.getByRole("listitem")).toHaveCount(2)
+  await expect(ranks.getByRole("listitem").nth(0)).toContainText("Bob")
+  await expect(ranks.getByRole("listitem").nth(0)).toContainText("100")
+  await expect(ranks.getByRole("listitem").nth(1)).toContainText("Alice (you)")
+  await expect(alice.getByRole("list", { name: "Top 3 rankings" })).toHaveCount(0) // no podium until the week is final
+  await expect(alice.getByText("Small habits compound.")).toHaveCount(0) // evidence never appears in rankings
+  await check(alice, info, "rankings-week")
+  await alice.goto("/friends")
 
   // Carol, signed in but outside the squad, sees none of it.
   const carol = await personPage(browser, info)
   await signInThroughUi(carol, testEmail("carol"), "Carol", "/friends")
   await expect(carol.getByRole("heading", { name: "No squad yet" })).toBeVisible()
   await expect(carol.getByText("Bob")).toHaveCount(0)
+  expect((await carol.request.get(photoUrl)).status()).toBe(404) // an outsider gets nothing, even with the exact link
+  const anonymous = await (await browser.newContext({ ...info.project.use, storageState: { cookies: [], origins: [] } })).request.get(photoUrl, { maxRedirects: 0 })
+  expect(anonymous.status()).toBe(307) // signed out: sent to sign-in before the route runs
   await check(carol, info, "friends-no-squad")
+
+  // M2 stage B: day 1 closes at midnight (the closure job, run here with a later clock). Bob's perfect day is posted
+  // (provisional for 24 hours); ONE summary names who missed what: only Alice, who did nothing.
+  expect(closeDaysFor(bobEmail)).toBe(1)
+  await alice.reload()
+  await expect(feed.getByText("Bob had a perfect day", { exact: true })).toBeVisible()
+  await expect(feed.getByText("Day 1 · provisional", { exact: true })).toBeVisible()
+  await expect(feed.getByText("Day 1 closed", { exact: true })).toBeVisible()
+  await expect(feed.getByText("You missed every task", { exact: true })).toBeVisible()
+  await check(alice, info, "friends-day-closed")
+
+  // Bob's Journey: day 1 perfect, a 1-day streak, labeled provisional (criterion 4).
+  await bob.goto("/journey")
+  await expect(bob.getByRole("listitem", { name: /^Day 1, perfect day/ })).toBeVisible()
+  await expect(bob.getByText("Current streak is provisional", { exact: false })).toBeVisible()
+  await check(bob, info, "journey-perfect-day")
+
+  // Close the rest of week 1 and let a day pass (test clock): the week is final, with a podium (M2 stage C).
+  expect(closeDaysFor(bobEmail, 8, "00:30:00")).toBe(7) // days 2-8 close
+  expect(closeDaysFor(bobEmail, 9, "01:00:00")).toBe(1) // a day later: week 1's results are final
+  await alice.goto("/rankings?week=1")
+  await expect(alice.getByText("Final", { exact: true })).toBeVisible()
+  const podium = alice.getByRole("list", { name: "Top 3 rankings" })
+  await expect(podium).toBeVisible()
+  await expect(podium.getByRole("listitem").filter({ hasText: "Bob" })).toHaveCount(1)
+  await check(alice, info, "rankings-final")
 })
 
 test("an admin can find and change a future start date from Profile (review R2)", async ({ page }) => {
@@ -175,4 +367,23 @@ test("an admin can find and change a future start date from Profile (review R2)"
   await page.getByRole("link", { name: "Challenge dates and time zone" }).click()
   await expect(page).toHaveURL("/challenge/setup")
   await expect(page.getByLabel("Day 1")).toHaveValue(tomorrow)
+})
+
+test("after day 75, Journey shows the final recap and Today points to it (M2 stage D2)", async ({ browser }, info) => {
+  const rhea = await personPage(browser, info)
+  const email = testEmail("rhea")
+  await signInThroughUi(rhea, email, "Rhea", "/today")
+  await seedReadyChallenge(email, "Finished squad")
+  finishChallengeFor(email)
+
+  await rhea.goto("/today")
+  await expect(rhea.getByRole("heading", { name: "Challenge complete" })).toBeVisible()
+  await rhea.getByRole("link", { name: "See your recap" }).click()
+  await expect(rhea).toHaveURL("/journey")
+  const recap = rhea.getByRole("heading", { name: "Your 75 days" }).locator("xpath=ancestor::*[@data-slot='card'][1]")
+  await expect(recap).toContainText("Final.")
+  await expect(recap).toContainText("0 of 75") // she did nothing: every day closed as missed
+  await expect(recap).toContainText("0 of 8")
+  await expect(rhea.getByRole("listitem", { name: "Day 75, missed, check-in day" })).toBeVisible()
+  await check(rhea, info, "journey-recap")
 })

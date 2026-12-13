@@ -14,6 +14,31 @@ describe("describeEvent", () => {
     expect(describeEvent(event("goals_approved", { effective_week: 1 }))).toEqual({ text: "Bob's goals were approved", detail: "from week 1" })
     expect(describeEvent(event("goals_approved", { effective_week: 3 }, true)).text).toBe("Your goals were approved")
   })
+
+  it("announces perfect days with the streak, and a closed day's misses by name and category only (M2 stage B)", () => {
+    const later = new Date("2026-12-14T00:00:00Z") // over 24 hours after the event: the day is final
+    expect(describeEvent(event("perfect_day", { day: 1, streak: 1 }), later)).toEqual({ text: "Bob had a perfect day", detail: "Day 1" })
+    expect(describeEvent(event("perfect_day", { day: 5, streak: 3 }, true), later)).toEqual({ text: "You had a perfect day", detail: "Day 5 · 3-day streak" })
+    const closed = {
+      ...event("day_missed", { day: 2 }),
+      missed: [
+        { name: "Dave", isMe: false, slots: ["reading", "workout"] },
+        { name: "Eve", isMe: true, slots: ["career", "hydration", "movement", "nutrition", "personal_growth", "reading", "reflection", "workout"] },
+      ],
+    }
+    expect(describeEvent(closed)).toEqual({ text: "Day 2 closed", detail: "Dave missed Reading, Workout · You missed every task" })
+  })
+
+  it("announces a reached milestone by its day only (check-in answers are private)", () => {
+    expect(describeEvent(event("milestone_reached", { day: 7 }))).toEqual({ text: "Bob reached the day 7 milestone" })
+    expect(describeEvent(event("milestone_reached", { day: 1 }, true)).text).toBe("You reached the day 1 milestone")
+  })
+
+  it("labels a perfect day's streak provisional for the 24 hours its day can still change (review 07 R2)", () => {
+    const perfect = event("perfect_day", { day: 5, streak: 3 }) // created 2026-12-12T14:41:00Z
+    expect(describeEvent(perfect, new Date("2026-12-13T14:40:59Z")).detail).toBe("Day 5 · 3-day streak · provisional")
+    expect(describeEvent(perfect, new Date("2026-12-13T14:41:00Z")).detail).toBe("Day 5 · 3-day streak")
+  })
 })
 
 describe("formatEventTime", () => {

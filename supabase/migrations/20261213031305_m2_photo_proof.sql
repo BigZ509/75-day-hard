@@ -36,7 +36,7 @@ alter table public.upload_intents enable row level security;
 alter table public.proof_photos enable row level security;
 revoke all on public.upload_intents, public.proof_photos from anon;
 revoke all on public.upload_intents from authenticated; -- only the commands and the server route touch intents
-revoke insert, update, delete, truncate, references, trigger on public.proof_photos from authenticated;
+revoke insert, update, delete, truncate, references, trigger, maintain on public.proof_photos from authenticated;
 
 -- Who may see a stored photo: its author always; active squad members only for shared TASK photos (check-in photos
 -- are always private). Admins get no extra access; removed members fail is_challenge_member.
@@ -54,9 +54,9 @@ grant execute on function private.can_view_proof(text) to authenticated;
 
 create policy "authors and squad (shared task photos) read photo records" on public.proof_photos
   for select to authenticated using (private.can_view_proof(object_path));
--- Storage: reading (and so signing a link) follows the same rule. No insert/update/delete policies: clients can't write.
-create policy "proof photos: author, or squad for shared task photos" on storage.objects
-  for select to authenticated using (bucket_id = 'proof' and private.can_view_proof(name));
+-- Storage: NO client policies at all (no read, no write). Photos are served by app/api/photo, which checks
+-- can_view_proof as the viewer on every request, so access ends the moment membership or sharing does; clients can't
+-- mint their own (long-lived) signed links (review T-103 stage A, R1/R2).
 
 -- An upload slot for the caller's own open photo task today. Expires in 15 minutes; the path is fixed by the server.
 create function public.create_upload_intent(p_task_id uuid) returns jsonb

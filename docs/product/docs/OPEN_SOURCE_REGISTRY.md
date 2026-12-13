@@ -15,7 +15,8 @@ Research checked 2026-12-11 for Trophy docs/catalog/license and selected platfor
 | [Habiterr](https://github.com/teacupweb/habiterr), [LifeXP](https://github.com/mbaffour/lifexp) | Optional candidates | Habit customization and gamification; verify repo, license and code first |
 | [Habitica](https://github.com/HabitRPG/habitica), [Loop](https://github.com/iSoron/uhabits) | Reference only | Broad habit logic; copyleft/asset concerns; avoid transplanting code |
 | [Dexie](https://github.com/dexie/Dexie.js) | Adopt when offline phase starts | IndexedDB drafts |
-| [browser-image-compression](https://github.com/Donaldcwl/browser-image-compression) | Adopt if compatible | Client image compression; server still validates |
+| [browser-image-compression](https://github.com/Donaldcwl/browser-image-compression) | Adopted (M2) | 2.0.2, MIT; shrinks and re-encodes photos to JPEG in the browser (also converts HEIC). The server checks again |
+| [sharp](https://github.com/lovell/sharp) | Adopted (M2) | 0.35.6, Apache-2.0 (direct pin of the copy Next already ships). Its prebuilt libvips binaries (`@img/sharp-libvips-*` 1.3.5) are LGPL-3.0-or-later, installed unmodified as separate packages. Server-side image check, resize and metadata stripping (D-028) |
 | [Uppy](https://github.com/transloadit/uppy) | Defer | Resumable uploads if simple uploader insufficient; [integration guide](https://uppy.io/docs/guides/supabase-storage/) |
 | [Serwist](https://github.com/serwist/serwist) | Optional | Service worker if needed; avoid duplicate workers |
 | [Web Push](https://github.com/web-push-libs/web-push) | Adopt in notification phase | VAPID/browser push; verify runtime support |

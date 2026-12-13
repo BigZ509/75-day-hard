@@ -45,6 +45,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/sign-in`,
     timeout: 300_000,
     reuseExistingServer: false,
-    env: { NEXT_PUBLIC_SUPABASE_URL: stack.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.publicKey },
+    // The secret key is server-only: the photo proof route stores checked photos with it (D-028).
+    env: { NEXT_PUBLIC_SUPABASE_URL: stack.url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: stack.publicKey, SUPABASE_SECRET_KEY: stack.secretKey },
   },
 })

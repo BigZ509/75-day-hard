@@ -8,7 +8,7 @@ import { psql } from "./supabase"
  * without the README's revokes fails here, because Supabase grants ALL on new tables by default.
  */
 const READABLE = [
-  "activity_events", "challenge_rules", "challenges", "commitments", "daily_tasks", "group_members", "groups",
+  "activity_events", "challenge_rules", "challenges", "commitments", "daily_results", "daily_tasks", "group_members", "groups", "milestone_checkins", "notifications",
   "point_ledger", "profiles", "proof_photos", "rule_acceptances", "submissions",
 ]
 

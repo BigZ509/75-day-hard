@@ -1,5 +1,12 @@
 # Third-party notices
 
+## npm packages added in Milestone 2 (installed, not copied)
+- `browser-image-compression` 2.0.2: MIT. Used in the browser to shrink photos before upload.
+- `sharp` 0.35.6: Apache-2.0. Its prebuilt `@img/sharp-libvips-*` 1.3.5 binaries are LGPL-3.0-or-later and are installed
+  unmodified as separate packages (dynamically linked), so they can be replaced. Used on the server for photo checks.
+
+Their license texts ship in `node_modules/<package>/LICENSE`; no source was copied into this repository.
+
 ## Trophy UI
 - Source: https://github.com/trophyso/ui
 - Revision: commit `bf4d489d84833a1408fecba58b971337ef949f23` (2026-11-20)

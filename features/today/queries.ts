@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import type { ChallengeContext } from "@/features/challenge/queries"
-import { currentStreak } from "@/lib/adapters/trophy"
+import { currentStreak, streakIsProvisional } from "@/lib/adapters/trophy"
 import { weekOfDay, type DateKey } from "@/lib/challenge/day"
 
 export interface TodayTask {
@@ -25,6 +25,10 @@ export interface TodayData {
   xpWeek: number
   xpTotal: number
   streak: number
+  /** Some day of the streak isn't final yet (today, or closed less than 24 hours ago) */
+  streakProvisional: boolean
+  /** Milestone days this member has checked in on (own rows only) */
+  checkedInDays: number[]
   friends: { name: string; completed: number; total: number }[]
 }
 
@@ -40,7 +44,7 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
   const { data: snapshot, error } = await supabase.rpc("today_snapshot", { p_challenge_id: ctx.challenge.id })
   if (error || !snapshot) throw new Error(`today_snapshot: ${error?.message ?? "no data"}`)
   const { day, today, tasks: rows } = snapshot as { day: number; today: DateKey; tasks: Record<string, unknown>[] }
-  const base = { day, daysUntilStart: Math.max(0, 1 - day), tasks: [], xpToday: 0, xpWeek: 0, xpTotal: 0, streak: 0, friends: [] }
+  const base = { day, daysUntilStart: Math.max(0, 1 - day), tasks: [], xpToday: 0, xpWeek: 0, xpTotal: 0, streak: 0, streakProvisional: false, checkedInDays: [], friends: [] }
   if (day < 1) return { ...base, phase: "before" }
   if (day > 75) return { ...base, phase: "finished" }
 
@@ -56,13 +60,15 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
     done: t.status === "completed",
   }))
 
-  const [ledgerResult, daysResult, squadResult] = await Promise.all([
+  const [ledgerResult, daysResult, squadResult, finalResult, checkinResult] = await Promise.all([
     supabase.from("point_ledger").select("day_index, amount").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
     supabase.from("daily_tasks").select("day_date, status").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
     supabase.from("daily_tasks").select("user_id, status").eq("challenge_id", ctx.challenge.id).eq("day_index", day),
+    supabase.from("daily_results").select("day_date").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId).eq("status", "final"),
+    supabase.from("milestone_checkins").select("day_index").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
   ])
   // A failed read must never look like zero progress (review T-102 R4): the page shows an error and a retry instead.
-  for (const result of [ledgerResult, daysResult, squadResult]) if (result.error) throw new Error(`Today: ${result.error.message}`)
+  for (const result of [ledgerResult, daysResult, squadResult, finalResult, checkinResult]) if (result.error) throw new Error(`Today: ${result.error.message}`)
   const ledger = ledgerResult.data ?? []
   const myDays = daysResult.data ?? []
   const squadToday = squadResult.data ?? []
@@ -93,6 +99,8 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
     xpWeek: sum((d) => weekOfDay(d) === week),
     xpTotal: sum(() => true),
     streak: currentStreak(perfectDays, today),
+    streakProvisional: streakIsProvisional(perfectDays, today, (finalResult.data ?? []).map((r) => r.day_date as DateKey)),
+    checkedInDays: (checkinResult.data ?? []).map((c) => c.day_index as number),
     friends,
   }
 }
