@@ -14,7 +14,7 @@ and `DELETE`; `TRUNCATE`, `TRIGGER` and `REFERENCES` bypass it. So in the same m
 1. `alter table ... enable row level security;` and add a policy for each operation clients may use.
 2. `revoke all on <table> from anon;` unless signed-out visitors truly need it.
 3. Revoke from `authenticated` everything it must not do directly, always including
-   `truncate, references, trigger`. Keep `select` (RLS filters rows) and grant writes per column if needed,
+   `truncate, references, trigger, maintain` (`maintain` is Postgres 17's VACUUM/ANALYZE/LOCK privilege). Keep `select` (RLS filters rows) and grant writes per column if needed,
    e.g. `grant update (handle) on public.profiles to authenticated;`.
 4. Change protected data (roles, scores, results) only through security-definer functions with
    `set search_path = ''` that check `auth.uid()` themselves; revoke their `execute` from `public, anon`.

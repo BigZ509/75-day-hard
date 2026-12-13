@@ -32,4 +32,18 @@ describe("privileges on every public table", () => {
     )
     expect(writes).toEqual(["authenticated profiles.handle UPDATE"])
   })
+
+  it("leaves no other table privilege to client roles, including ones information_schema doesn't list (MAINTAIN)", () => {
+    // has_table_privilege asks Postgres itself, so privileges added in newer versions (Postgres 17's MAINTAIN) are seen too.
+    const extra = psql(
+      `select r.rolname || ' ' || c.relname || ' ' || p.priv
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       cross join (values ('anon'), ('authenticated')) as r(rolname)
+       cross join (values ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER'), ('MAINTAIN')) as p(priv)
+       where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f') -- tables, partitions, views, mat. views, foreign (hotfix review R1)
+         and has_table_privilege(r.rolname, c.oid, p.priv)
+       order by 1`
+    )
+    expect(extra).toEqual([])
+  })
 })
