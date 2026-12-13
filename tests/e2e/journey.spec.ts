@@ -60,6 +60,9 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await alice.getByRole("button", { name: "Send for approval" }).click()
   await expect(alice).toHaveURL("/today")
   await alice.getByRole("link", { name: /goals need your approval/ }).click()
+  // Wait for the approvals screen itself before measuring and capturing it (station review 11, R1).
+  await expect(alice).toHaveURL("/challenge/approvals")
+  await expect(alice.getByRole("heading", { name: "Approve goals", level: 1 })).toBeVisible()
   await check(alice, info, "challenge-approvals")
   await alice.getByRole("button", { name: "Approve Alice's goals" }).click()
   await expect(alice.getByText("No goals are waiting for approval.")).toBeVisible()

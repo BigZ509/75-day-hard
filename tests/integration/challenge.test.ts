@@ -136,6 +136,12 @@ describe("rules acceptance and goals", () => {
     expect((await alice.client.rpc("approve_commitments", { p_commitment_id: proposal!.id })).error).toBeNull()
     const { data } = await dave.client.from("commitments").select("effective_week").eq("user_id", dave.id).single()
     expect(data!.effective_week).toBe(2)
+
+    // D-023: no retroactive credit. Dave gets day 11's tasks only; days 8-10 of week 2 have no tasks and no XP.
+    const tasks = (await dave.client.rpc("get_today", { p_challenge_id: challengeId })).data as { day_index: number }[]
+    expect(new Set(tasks.map((t) => t.day_index))).toEqual(new Set([11]))
+    expect((await admin.from("daily_tasks").select("id").eq("challenge_id", challengeId).eq("user_id", dave.id).lt("day_index", 11)).data).toEqual([])
+    expect((await admin.from("point_ledger").select("id").eq("challenge_id", challengeId).eq("user_id", dave.id)).data).toEqual([])
   })
 
   it("after the start: dates are fixed, and an approved change applies only from next week", async () => {

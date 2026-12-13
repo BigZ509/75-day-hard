@@ -34,15 +34,17 @@ export interface TodayData {
  * from what the browser says.
  */
 export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeContext): Promise<TodayData | null> {
-  if (!ctx.challenge || !ctx.today || !ctx.squad) return null
-  const day = Math.round((Date.parse(ctx.today) - Date.parse(ctx.challenge.startDate)) / 86_400_000) + 1
+  if (!ctx.challenge || !ctx.squad) return null
+  // One authoritative day from the database, returned together with the tasks (final milestone review R1): the page
+  // never mixes its own idea of "today" with the database's, even when a request crosses local midnight.
+  const { data: snapshot, error } = await supabase.rpc("today_snapshot", { p_challenge_id: ctx.challenge.id })
+  if (error || !snapshot) throw new Error(`today_snapshot: ${error?.message ?? "no data"}`)
+  const { day, today, tasks: rows } = snapshot as { day: number; today: DateKey; tasks: Record<string, unknown>[] }
   const base = { day, daysUntilStart: Math.max(0, 1 - day), tasks: [], xpToday: 0, xpWeek: 0, xpTotal: 0, streak: 0, friends: [] }
   if (day < 1) return { ...base, phase: "before" }
   if (day > 75) return { ...base, phase: "finished" }
 
-  const { data: rows, error } = await supabase.rpc("get_today", { p_challenge_id: ctx.challenge.id })
-  if (error) throw new Error(`get_today: ${error.message}`)
-  const tasks: TodayTask[] = ((rows ?? []) as Record<string, unknown>[]).map((t) => ({
+  const tasks: TodayTask[] = (rows ?? []).map((t) => ({
     id: t.id as string,
     slotId: t.slot_id as string,
     track: t.track as TodayTask["track"],
@@ -90,7 +92,7 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
     xpToday: sum((d) => d === day),
     xpWeek: sum((d) => weekOfDay(d) === week),
     xpTotal: sum(() => true),
-    streak: currentStreak(perfectDays, ctx.today),
+    streak: currentStreak(perfectDays, today),
     friends,
   }
 }

@@ -89,6 +89,19 @@ describe("get_today", () => {
   })
 })
 
+describe("today_snapshot (final review R1)", () => {
+  it("returns the day, its date and that day's tasks from one clock, and refuses outsiders", async () => {
+    const { data, error } = await bob.client.rpc("today_snapshot", { p_challenge_id: challengeId })
+    expect(error).toBeNull()
+    const snapshot = data as { day: number; today: string; tasks: { day_index: number; day_date: string }[] }
+    expect(snapshot.day).toBe(1)
+    expect(snapshot.today).toBe(todayNY())
+    expect(snapshot.tasks).toHaveLength(8)
+    expect(snapshot.tasks.every((t) => t.day_index === snapshot.day && t.day_date === snapshot.today)).toBe(true)
+    expect((await carol.client.rpc("today_snapshot", { p_challenge_id: challengeId })).error?.message).toBe("forbidden")
+  })
+})
+
 describe("complete_task", () => {
   it("scores the slot's XP once, saves the evidence privately and posts a safe feed event", async () => {
     const reading = task(await today(bob), "reading")

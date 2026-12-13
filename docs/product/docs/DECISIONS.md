@@ -52,6 +52,6 @@ No approved production budget, hosting account, credentials, exact dependency ve
 | D-020 | 2026-12-12 | Until photo proof ships, workout and movement are shown but locked: they can't be completed and award no XP; the other six slots (65 XP) work. No day can be perfect, so streaks stay 0 until then | owner |
 | D-021 | 2026-12-12 | Members' goals are approved by the squad admin (one tap); the admin's own goals are marked self-approved. Approved changes after the start apply from the next week | owner |
 | D-022 | 2026-12-12 | Milestone-based delivery: one approved plan per milestone, autonomous execution, Codex reviews at security-heavy stages; the owner still commits, merges and approves deploys | owner |
-| D-023 | 2026-12-12 | Clarifies D-021: a member's first approved goals apply from the current week (week 1 before day 1), so nobody waits a week without tasks; only changes to already-approved goals wait for the next week | Claude (within D-021; owner to confirm) |
+| D-023 | 2026-12-12 | Clarifies D-021: a member's first approved goals apply during the current week (week 1 before day 1), without retroactive credit: tasks start on the day of approval, with no tasks or XP for earlier days. Later changes to approved goals take effect the following week | owner (confirmed 2026-12-12) |
 
 All challenge rules above (weights, dates, windows, consequences and the rest) remain proposed defaults until the group approves them.
