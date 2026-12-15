@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { SLOT_LABELS, type Track } from "@/lib/challenge/slots"
+import type { DraftStatus } from "@/features/offline/drafts"
 import { cn } from "@/lib/utils"
 
 const SLOT_ICONS: Record<string, LucideIcon> = {
@@ -37,6 +38,7 @@ export interface TaskRow {
   done: boolean
   /** Can't be completed yet (photo proof, D-020) */
   locked?: boolean
+  offlineStatus?: DraftStatus
 }
 
 /**
@@ -60,6 +62,19 @@ export function TaskList({ rows: tasks, onOpen }: { rows: TaskRow[]; onOpen?: (t
                 const label = SLOT_LABELS[task.slotId] ?? { title: task.slotId, requirement: "" }
                 const isDone = task.done
                 const tappable = Boolean(onOpen) && !task.done && !task.locked
+                const statusLabel = isDone
+                  ? "Done"
+                  : task.locked
+                    ? "Locked"
+                    : task.offlineStatus === "pending"
+                      ? "Pending"
+                      : task.offlineStatus === "retrying"
+                        ? "Retrying"
+                        : task.offlineStatus === "failed"
+                          ? "Retry needed"
+                          : task.offlineStatus === "draft"
+                            ? "Saved"
+                            : "To do"
                 const row = (
                   <>
                     <span className="bg-muted flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
@@ -84,7 +99,7 @@ export function TaskList({ rows: tasks, onOpen }: { rows: TaskRow[]; onOpen?: (t
                       ) : (
                         <Circle className="h-4 w-4" aria-hidden="true" />
                       )}
-                      {isDone ? "Done" : task.locked ? "Locked" : "To do"}
+                      {statusLabel}
                     </span>
                   </>
                 )

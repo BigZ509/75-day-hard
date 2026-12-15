@@ -14,7 +14,8 @@ Research checked 2026-12-11 for Trophy docs/catalog/license and selected platfor
 | [75 Together](https://github.com/ananyaPal2001/75-together) | Reference only until license verified | Shared challenge and photo journal |
 | [Habiterr](https://github.com/teacupweb/habiterr), [LifeXP](https://github.com/mbaffour/lifexp) | Optional candidates | Habit customization and gamification; verify repo, license and code first |
 | [Habitica](https://github.com/HabitRPG/habitica), [Loop](https://github.com/iSoron/uhabits) | Reference only | Broad habit logic; copyleft/asset concerns; avoid transplanting code |
-| [Dexie](https://github.com/dexie/Dexie.js) | Adopt when offline phase starts | IndexedDB drafts |
+| [Dexie](https://github.com/dexie/Dexie.js) | Adopted (T05) | 4.4.7, Apache-2.0; IndexedDB drafts and queue |
+| [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) | Adopted (T05 test utility) | 6.2.9, Apache-2.0; in-memory IndexedDB implementation for Node unit tests only |
 | [browser-image-compression](https://github.com/Donaldcwl/browser-image-compression) | Adopted (M2) | 2.0.2, MIT; shrinks and re-encodes photos to JPEG in the browser (also converts HEIC). The server checks again |
 | [sharp](https://github.com/lovell/sharp) | Adopted (M2) | 0.35.6, Apache-2.0 (direct pin of the copy Next already ships). Its prebuilt libvips binaries (`@img/sharp-libvips-*` 1.3.5) are LGPL-3.0-or-later, installed unmodified as separate packages. Server-side image check, resize and metadata stripping (D-028) |
 | [Uppy](https://github.com/transloadit/uppy) | Defer | Resumable uploads if simple uploader insufficient; [integration guide](https://uppy.io/docs/guides/supabase-storage/) |

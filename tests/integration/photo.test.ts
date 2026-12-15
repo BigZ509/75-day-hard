@@ -116,6 +116,59 @@ describe("completing a photo task", () => {
   })
 })
 
+describe("nutrition note-or-photo evidence (T05)", () => {
+  it("accepts a checked nutrition photo privately and keeps it out of the squad feed", async () => {
+    const nutrition = slot(await tasksOf(dave), "nutrition")
+    const intent = await intentFor(dave, nutrition.id)
+    await storeLikeTheRoute(intent)
+
+    const done = await complete(dave, nutrition.id, { intent_id: intent.intent_id, shared: false })
+    expect(done.error).toBeNull()
+    expect(done.data).toMatchObject({ already_completed: false })
+
+    const { data: proof } = await dave.client
+      .from("proof_photos")
+      .select("object_path, shared, kind")
+      .eq("daily_task_id", nutrition.id)
+      .single()
+    expect(proof).toMatchObject({ object_path: intent.path, shared: false, kind: "task" })
+    expect((await bob.client.from("proof_photos").select("object_path").eq("object_path", intent.path)).data).toEqual([])
+    expect((await alice.client.from("proof_photos").select("object_path").eq("object_path", intent.path)).data).toEqual([])
+
+    const { data: events } = await bob.client
+      .from("activity_events")
+      .select("payload")
+      .eq("event_key", `task_completed:${nutrition.id}`)
+    expect(events).toEqual([{ payload: { slot_id: "nutrition", xp: 15, day: 1 } }])
+
+    const workout = slot(await tasksOf(dave), "workout")
+    expect((await complete(dave, workout.id, { intent_id: intent.intent_id, shared: false })).error?.message).toBe("invalid_proof")
+  })
+
+  it("requires exactly one valid nutrition note or checked photo intent", async () => {
+    const nutrition = slot(await tasksOf(bob), "nutrition")
+    expect((await complete(bob, nutrition.id, {})).error?.message).toBe("invalid_fields")
+    expect((await complete(bob, nutrition.id, { note: "Meal log", intent_id: randomUUID(), shared: false })).error?.message).toBe("invalid_fields")
+    expect((await complete(bob, nutrition.id, { intent_id: randomUUID(), shared: false })).error?.message).toBe("invalid_proof")
+    expect((await complete(bob, nutrition.id, { intent_id: randomUUID(), shared: true })).error?.message).toBe("invalid_fields")
+
+    const done = await complete(bob, nutrition.id, { note: "Prepared lunch" })
+    expect(done.error).toBeNull()
+    expect(done.data).toMatchObject({ already_completed: false })
+  })
+
+  it("rejects an expired nutrition photo intent", async () => {
+    const eve = await signedInUser("eve")
+    await joinAndSetUp(eve)
+    const nutrition = slot(await tasksOf(eve), "nutrition")
+    const intent = await intentFor(eve, nutrition.id)
+    await storeLikeTheRoute(intent)
+    await admin.from("upload_intents").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", intent.intent_id)
+    expect((await complete(eve, nutrition.id, { intent_id: intent.intent_id, shared: false })).error?.message).toBe("invalid_proof")
+    expect((await eve.client.from("point_ledger").select("id").eq("daily_task_id", nutrition.id)).data).toEqual([])
+  })
+})
+
 describe("who can see photos (D-026)", () => {
   let sharedPath: string, privatePath: string
 
