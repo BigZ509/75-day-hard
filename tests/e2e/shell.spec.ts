@@ -62,6 +62,33 @@ test("Today follows the wireframe on real data: streak beside the day, XP once, 
   await expect(card.getByRole("button")).toHaveCount(0)
 })
 
+test("Today photo tasks open by keyboard and return focus on dismissal", async ({ page }, info) => {
+  await page.goto("/today")
+  const progress = page.getByRole("region", { name: "Challenge progress" })
+  await expect(progress.getByRole("progressbar", { name: "Challenge days elapsed" })).toHaveAttribute("aria-valuetext", "Day 1 of 75")
+  await expect(progress.getByRole("progressbar", { name: "Today's tasks completed" })).toHaveAttribute("aria-valuetext", "0 of 8 completed")
+  const tasks = page.getByRole("region", { name: "Shared commitments" })
+  await expect(tasks.getByRole("button", { name: /Photo required/ })).toHaveCount(2)
+  const workout = tasks.getByRole("button", { name: /^Workout/ })
+  await expect(workout).toBeInViewport({ ratio: 1 })
+  await expectPhoneRules(page)
+  await page.screenshot({ path: info.outputPath("today.png") })
+  await workout.focus()
+  await page.keyboard.press("Enter")
+  const dialog = page.getByRole("dialog", { name: "Workout" })
+  await expect(dialog.getByRole("button", { name: "Take photo" })).toBeFocused()
+  await expect(dialog.getByRole("button", { name: "Submit photo" })).toBeDisabled()
+  await expect(dialog.getByText("Your squad can see this photo.")).toBeVisible()
+  await expectPhoneRules(page)
+  await page.screenshot({ path: info.outputPath("choose.png") })
+  await dialog.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/not-an-image.jpg")
+  await expect(dialog.getByText(/couldn't be read as a photo/)).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Submit photo" })).toBeDisabled()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(workout).toBeFocused()
+})
+
 test("the playground renders all 17 Trophy components", async ({ page }) => {
   await page.goto("/playground")
   const headings = [

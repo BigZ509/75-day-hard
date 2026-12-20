@@ -1,12 +1,13 @@
 "use client"
 
+import { Camera, Check, CircleCheck, LoaderCircle, Lock, RotateCcw, Users, X } from "lucide-react"
 import * as React from "react"
 
 import { PhotoProofField } from "@/components/domain/photo-proof-field"
-import { TaskList, type TaskRow } from "@/components/domain/task-list"
+import { TaskList } from "@/components/domain/task-list"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -16,37 +17,166 @@ import { newId } from "@/lib/util/id"
 import type { TodayTask } from "@/features/today/queries"
 import { SLOT_LABELS } from "@/lib/challenge/slots"
 
+type PhotoPhase = "idle" | "sending" | "saving"
+
 /** Today's checklist with a one-tap drawer per task (kit: "one-tap task drawer"). */
 export function TodayTasks({ tasks }: { tasks: TodayTask[] }) {
   const [openId, setOpenId] = React.useState<string | null>(null)
   const [announcement, setAnnouncement] = React.useState("")
+  const [phase, setPhase] = React.useState<PhotoPhase>("idle")
+  const trigger = React.useRef<HTMLButtonElement | null>(null)
+  const receipt = React.useRef<HTMLDivElement | null>(null)
   const open = tasks.find((t) => t.id === openId) ?? null
+  const isPhoto = open?.evidence[0] === "photo"
+
+  function finish(message: string) {
+    setPhase("idle")
+    setAnnouncement(message)
+    setOpenId(null)
+  }
 
   return (
     <>
-      <TaskList rows={tasks as TaskRow[]} onOpen={(row) => setOpenId(row.id)} />
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
-      <Drawer open={Boolean(open)} onOpenChange={(isOpen) => !isOpen && setOpenId(null)}>
-        <DrawerContent>
-          {open ? (
-            <TaskForm
-              key={open.id}
-              task={open}
-              onDone={(message) => {
-                setAnnouncement(message)
-                setOpenId(null)
-              }}
-            />
-          ) : null}
+      <div ref={receipt} role="status" tabIndex={-1} className="empty:sr-only focus:outline-none">
+        {announcement && (
+          <p className="bg-success/10 flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium">
+            <CircleCheck className="text-success size-5 shrink-0" aria-hidden="true" />
+            {announcement}
+          </p>
+        )}
+      </div>
+      <TaskList rows={tasks} onOpen={(row, button) => {
+        trigger.current = button
+        setAnnouncement("")
+        setOpenId(row.id)
+      }} />
+      {/* Keep the submission attached to its drawer until the server responds. */}
+      <Drawer open={Boolean(open)} autoFocus={isPhoto} dismissible={phase === "idle"} onOpenChange={(isOpen) => !isOpen && setOpenId(null)}>
+        <DrawerContent
+          className="motion-reduce:animate-none! motion-reduce:transition-none! data-[vaul-drawer-direction=bottom]:rounded-t-3xl [&>div:first-child]:mt-3 [&>div:first-child]:h-1 [&>div:first-child]:w-10 [&>div:first-child]:bg-border"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // A completed task is no longer a button after the server refresh.
+            const opener = trigger.current
+            if (opener?.isConnected) opener.focus()
+            else receipt.current?.focus()
+          }}
+        >
+          {open && (isPhoto ? (
+            <PhotoTaskForm key={open.id} task={open} onDone={finish} phase={phase} setPhase={setPhase} />
+          ) : (
+            <TaskForm key={open.id} task={open} onDone={finish} />
+          ))}
         </DrawerContent>
       </Drawer>
     </>
   )
 }
 
-function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string) => void }) {
+type TaskFormProps = { task: TodayTask; onDone: (message: string) => void }
+
+type PhotoTaskFormProps = TaskFormProps & { phase: PhotoPhase; setPhase: (phase: PhotoPhase) => void }
+
+function PhotoTaskForm({ task, onDone, phase, setPhase }: PhotoTaskFormProps) {
+  const label = SLOT_LABELS[task.slotId]?.title ?? task.slotId
+  const [idempotencyKey] = React.useState(() => newId())
+  const [photo, setPhoto] = React.useState<File | null>(null)
+  const [shared, setShared] = React.useState(true)
+  const [error, setError] = React.useState("")
+  const busy = phase !== "idle"
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !photo) return
+    const form = new FormData(event.currentTarget)
+    setError("")
+    setPhase("sending")
+    const body = new FormData()
+    body.set("taskId", task.id)
+    body.set("file", photo)
+    const response = await fetch("/api/proof", { method: "POST", body }).catch(() => null)
+    const result = response ? ((await response.json().catch(() => ({}))) as { intentId?: string; error?: string }) : {}
+    if (!response?.ok || !result.intentId) {
+      setError(taskErrorMessage({ message: result.error ?? "upload_failed" }))
+      setPhase("idle")
+      return
+    }
+
+    // An upload only provides an intent. Wait for the server's XP receipt before closing.
+    setPhase("saving")
+    form.set("fields", JSON.stringify({ intent_id: result.intentId, shared }))
+    const receipt: CompleteState = await completeTask({}, form).catch(() => ({
+      error: "Couldn't confirm completion. Check Today before retrying.",
+    }))
+    if (receipt.xp !== undefined) {
+      onDone(`${label} proof accepted · +${receipt.xp} XP`)
+    } else {
+      setError(receipt.error ?? taskErrorMessage(null))
+      setPhase("idle")
+    }
+  }
+
+  const status = phase === "sending" ? "Sending photo…" : phase === "saving" ? "Saving…" : null
+  return (
+    <form onSubmit={submit} className="relative mx-auto min-h-0 w-full max-w-md space-y-4 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <input type="hidden" name="taskId" value={task.id} />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <DrawerHeader className="relative p-0 pr-12 text-left!">
+        <DrawerTitle className="text-xl tracking-tight">{label}</DrawerTitle>
+        <DrawerDescription className="wrap-anywhere">{task.target} · {task.xp} XP</DrawerDescription>
+      </DrawerHeader>
+      <div className="space-y-3 [&_button]:min-h-12 [&_button]:rounded-xl [&_button]:px-2 [&_img]:max-h-[min(26dvh,14rem)] [&_img]:bg-muted [&_p:empty]:hidden">
+        <div role="status" className="flex items-center gap-2 text-sm font-medium">
+          {photo && !busy && !error ? <Check className="size-4" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
+          {busy || error ? "Photo preview" : photo ? "Photo ready" : "Photo required"}
+        </div>
+        <PhotoProofField
+          disabled={busy}
+          onChange={(file) => {
+            setPhoto(file)
+            setError("")
+          }}
+        />
+      </div>
+      <label className="bg-muted/50 has-focus-visible:ring-ring relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl p-3 has-focus-visible:ring-2">
+        <input
+          type="checkbox"
+          checked={shared}
+          onChange={(event) => setShared(event.target.checked)}
+          disabled={busy}
+          className="absolute inset-0 size-full cursor-pointer appearance-none rounded-xl opacity-0"
+        />
+        {shared ? <Users className="size-5 shrink-0" aria-hidden="true" /> : <Lock className="size-5 shrink-0" aria-hidden="true" />}
+        <span className="flex-1">
+          <span className="block font-medium">Share with squad</span>
+          <span className="text-foreground/75 block text-sm">{shared ? "Your squad can see this photo." : "Only you can see this photo."}</span>
+        </span>
+        <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 rounded-full p-1 ${shared ? "bg-primary justify-end" : "bg-muted-foreground justify-start"}`}>
+          <span className="bg-background size-4 rounded-full" />
+        </span>
+      </label>
+      {error && (
+        <Alert className="border-destructive/50">
+          <AlertDescription className="text-foreground">{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="space-y-2">
+        <Button type="submit" className="h-12 w-full rounded-xl text-base" disabled={busy || !photo}>
+          {busy ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : error ? <RotateCcw aria-hidden="true" /> : null}
+          <span aria-live="polite">{status ?? (error ? "Retry upload" : "Submit photo")}</span>
+        </Button>
+        <p className="text-muted-foreground text-center text-sm">XP counts once your proof is accepted.</p>
+      </div>
+      <DrawerClose asChild>
+        <Button type="button" variant="ghost" disabled={busy} className="absolute top-3 right-3 size-11 rounded-full" aria-label="Close photo proof">
+          <X className="size-5" aria-hidden="true" />
+        </Button>
+      </DrawerClose>
+    </form>
+  )
+}
+
+function TaskForm({ task, onDone }: TaskFormProps) {
   const [state, action, pending] = React.useActionState(completeTask, {} as CompleteState)
   // One key per drawer opening: a double tap or a retry sends the same key, so it can only score once.
   const [idempotencyKey] = React.useState(() => newId()) // works on plain-http phone pages too (review R3)
@@ -55,7 +185,7 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
   const kind = task.evidence[0]
 
   React.useEffect(() => {
-    if (state.xp !== undefined) onDone(`${label} done: +${state.xp} XP, ${state.xpToday} XP today.`)
+    if (state.xp !== undefined) onDone(`${label} done · +${state.xp} XP`)
   }, [state, label, onDone])
 
   const set = (name: string) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((v) => ({ ...v, [name]: event.target.value }))
@@ -73,42 +203,9 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
         return { minutes: Number(values.minutes), note: values.note ?? "" }
     }
   }
-  // Photo tasks (D-026, D-028): the checked upload happens first, then the completion refers to it.
-  const [photo, setPhoto] = React.useState<File | null>(null)
-  const [shared, setShared] = React.useState(true)
-  const [uploadError, setUploadError] = React.useState("")
-  const [uploading, startUpload] = React.useTransition()
-  const [photoSent, setPhotoSent] = React.useState(false) // upload done, completion being saved
-
-  // The fields are built at submit time from the button pressed (React passes the submitter's name/value).
   const submit = (form: FormData) => {
-    if (kind !== "photo") {
-      form.set("fields", JSON.stringify(fields(form.get("mode") === "confirm")))
-      action(form)
-      return
-    }
-    if (!photo) {
-      setUploadError("Take or choose a photo first.")
-      return
-    }
-    setUploadError("")
-    setPhotoSent(false)
-    startUpload(async () => {
-      const body = new FormData()
-      body.set("taskId", task.id)
-      body.set("file", photo)
-      const response = await fetch("/api/proof", { method: "POST", body }).catch(() => null)
-      const result = response ? ((await response.json().catch(() => ({}))) as { intentId?: string; error?: string }) : {}
-      if (!response?.ok || !result.intentId) {
-        setUploadError(taskErrorMessage({ message: result.error ?? "upload_failed" }))
-        return
-      }
-      form.set("fields", JSON.stringify({ intent_id: result.intentId, shared }))
-      setPhotoSent(true)
-      // After an await we're outside the transition; dispatch in a new one so `pending` ("Saving…") tracks the
-      // completion too (review 07 R1).
-      React.startTransition(() => action(form))
-    })
+    form.set("fields", JSON.stringify(fields(form.get("mode") === "confirm")))
+    action(form)
   }
 
   return (
@@ -134,30 +231,6 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
         <Field id="count" label="Glasses or bottles" type="number" value={values.count} onChange={set("count")} />
       ) : kind === "written_response" ? (
         <Field id="text" label="Your reflection" multiline value={values.text} onChange={set("text")} />
-      ) : kind === "photo" ? (
-        <>
-          {/* Locked while sending: the photo and the sharing choice that go out must be the ones on screen (review 03 R1). */}
-          <PhotoProofField onChange={setPhoto} disabled={uploading || pending} />
-          <label className="group has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-60 relative flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 has-[:focus-visible]:ring-[3px]">
-            {/* The real checkbox covers the whole row (44px target); the box on the right shows its state. */}
-            <input
-              type="checkbox"
-              checked={shared}
-              onChange={(event) => setShared(event.target.checked)}
-              disabled={uploading || pending}
-              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg opacity-0"
-            />
-            <span>
-              <span className="block font-medium">Share with squad</span>
-              <span className="text-muted-foreground block text-sm">Off keeps this photo private to you.</span>
-            </span>
-            <span aria-hidden="true" className="border-primary group-has-[:checked]:bg-primary flex size-5 shrink-0 items-center justify-center rounded border">
-              <svg viewBox="0 0 16 16" className="text-primary-foreground size-3.5 opacity-0 group-has-[:checked]:opacity-100" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M3 8.5 6.5 12 13 4.5" />
-              </svg>
-            </span>
-          </label>
-        </>
       ) : kind === "journal_or_photo" ? (
         <Field id="note" label="What you ate" hint="A short meal log is enough." multiline value={values.note} onChange={set("note")} />
       ) : (
@@ -167,13 +240,13 @@ function TaskForm({ task, onDone }: { task: TodayTask; onDone: (message: string)
         </>
       )}
 
-      {state.error || uploadError ? (
+      {state.error ? (
         <Alert variant="destructive">
-          <AlertDescription>{uploadError || state.error}</AlertDescription>
+          <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" name="mode" value="fields" className="h-11 w-full" disabled={pending || uploading || (kind === "photo" && !photo)}>
-        {uploading && !photoSent ? "Sending photo…" : uploading || pending ? "Saving…" : "Mark done"}
+      <Button type="submit" name="mode" value="fields" className="h-11 w-full" disabled={pending}>
+        {pending ? "Saving…" : "Mark done"}
       </Button>
       {kind === "counter_or_confirmation" ? (
         <Button type="submit" name="mode" value="confirm" variant="outline" className="h-11 w-full" disabled={pending}>
