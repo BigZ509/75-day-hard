@@ -26,3 +26,10 @@ Do not mark app ready until all nine scenarios have demonstrable pass evidence, 
 
 ## Report format
 For every case: ID, environment, commit/diff identity, commands, exit status, actual result, screenshot/log path (redacted), PASS/FAIL/BLOCKED/TIMEOUT/NOT RUN, remaining issue. Human signs off after reviewer. If real device access is missing, mark blocked and do not claim readiness.
+
+## T-006 push evidence (2026-12-20, local stack and emulated browsers only)
+Scenario 5 status: **in-app inbox and push delivery logic PASS locally; actual opted-in phone push NOT RUN.** Real iOS/Android push is required before the owner's T-005 Done decision and before T-006 can be Done.
+- DB (`npm run test:db`): PASS, 125/125 tests (final run after `npx supabase db reset`, 2026-12-20); the earlier 124-test suite also passed twice in a row on a non-reset DB. Covers owner-only device removal, endpoint transfer serialized by an advisory lock (deterministic race), the `endpoint_owned` guard, off-to-on, worker RPC and dispatcher grants, prepare send/defer/cancel, complete and fail with current/stale/expired leases, retry backoff and terminal cases, claim starvation by exhausted rows, SQL/TS endpoint parity (shared cases), 404/410 stale-row cleanup, `lease_expired`, DST quiet-hour parity, and rollback. The paused/removed test leases its own row, so earlier due rows no longer make it flaky.
+- Browser (`LOCKED75_SCREENSHOT_DIR=test-results/screenshots npm run test:e2e`): PASS, 345 tests on Chromium emulation at 320/360/390/430 px, light and dark. Push uses a mocked browser subscription; no provider request. Not real-device evidence.
+- Edge (`npm run test:edge`): PASS; imports `web-push@4.0.0`, generates synthetic VAPID keys, builds an encrypted VAPID-signed request without sending it, and runs the real worker+sender against a closed local port (reported as `provider_network`, retried). No provider request; the deployed function against the database is NOT RUN.
+- Evidence screenshots: `docs/screenshots/t06-push-{profile,profile-on,friends-inbox}-{320,360,390,430}-{light,dark}.png` (Chromium emulation, mocked push subscription).

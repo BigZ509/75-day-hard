@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 import { signInThroughUi, testEmail } from "./support/auth"
 import { seedReadyChallenge } from "./support/seed"
 import { expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 import { admin } from "./support/admin"
 
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -35,9 +36,9 @@ test("nutrition keeps note evidence and can submit a private meal photo", async 
   await expect(restoredNutrition.getByRole("checkbox", { name: "Keep photo on this device for offline retry" })).toBeChecked()
 
   await expectPhoneRules(page)
-  await page.screenshot({ path: `docs/screenshots/t05/nutrition-private-photo-${info.project.name}.png` })
+  await page.screenshot({ path: screenshotPath(`docs/screenshots/t05/nutrition-private-photo-${info.project.name}.png`) })
   await restoredNutrition.getByRole("button", { name: "Mark done" }).scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `docs/screenshots/t05/nutrition-private-photo-actions-${info.project.name}.png` })
+  await page.screenshot({ path: screenshotPath(`docs/screenshots/t05/nutrition-private-photo-actions-${info.project.name}.png`) })
   await restoredNutrition.getByRole("button", { name: "Mark done" }).click()
   await expect(restoredNutrition).toBeHidden()
   await expect(page.getByText("15/100 XP")).toBeVisible()
@@ -56,7 +57,7 @@ test("reading and hydration drafts survive a page reload without earning XP", as
   await reading.getByLabel("How much").fill("12 pages")
   await reading.getByLabel("One takeaway").fill("Make the next action visible.")
   await expect(reading.getByText("Saved on this device")).toBeVisible()
-  await page.screenshot({ path: `docs/screenshots/t05/reading-draft-${info.project.name}.png` })
+  await page.screenshot({ path: screenshotPath(`docs/screenshots/t05/reading-draft-${info.project.name}.png`) })
 
   await page.reload()
   await page.getByRole("button", { name: /^Reading/ }).click()
@@ -74,7 +75,7 @@ test("reading and hydration drafts survive a page reload without earning XP", as
   await page.getByRole("button", { name: /^Hydration/ }).click()
   await expect(page.getByRole("dialog", { name: "Hydration" }).getByLabel("Glasses or bottles")).toHaveValue("5")
   await expect(page.getByText("0/100 XP")).toBeVisible()
-  await page.screenshot({ path: `docs/screenshots/t05/hydration-draft-${info.project.name}.png` })
+  await page.screenshot({ path: screenshotPath(`docs/screenshots/t05/hydration-draft-${info.project.name}.png`) })
 })
 
 test("unavailable browser storage is reported as unsaved", async ({ page }) => {

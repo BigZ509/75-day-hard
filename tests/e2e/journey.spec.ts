@@ -5,6 +5,7 @@ import { closeDaysFor, finishChallengeFor } from "./support/admin"
 import { signInThroughUi, testEmail } from "./support/auth"
 import { seedReadyChallenge } from "./support/seed"
 import { expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 
 /**
  * The milestone's user journey with two real accounts (plan criterion 1), grown stage by stage:
@@ -12,7 +13,7 @@ import { expectPhoneRules } from "./support/phone-rules"
  */
 test.use({ storageState: { cookies: [], origins: [] } })
 
-const SHOTS = "docs/screenshots/m1"
+const SHOTS = screenshotPath("docs/screenshots/m1")
 /** Screens new in Milestone 2 go to their own folder (plan stage F). */
 const M2_SCREENS = new Set(["photo-proof-drawer", "friends-day-closed", "rankings-week", "rankings-final", "journey-checkin", "journey-checkin-unlocked", "journey", "journey-perfect-day", "friends-live", "journey-recap"])
 
@@ -23,7 +24,7 @@ async function personPage(browser: Browser, info: TestInfo) {
 
 async function check(page: Page, info: TestInfo, name: string) {
   await expectPhoneRules(page)
-  await page.screenshot({ path: `${M2_SCREENS.has(name) ? "docs/screenshots/m2" : SHOTS}/${name}-${info.project.name}.png` })
+  await page.screenshot({ path: `${M2_SCREENS.has(name) ? screenshotPath("docs/screenshots/m2") : SHOTS}/${name}-${info.project.name}.png` })
 }
 
 test("Alice and Bob set up a challenge together, then Bob completes tasks and both see the progress", async ({ page: alice, browser }, info) => {

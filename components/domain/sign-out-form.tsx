@@ -6,8 +6,15 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { signOut } from "@/features/auth/actions"
 import { getBrowserTaskDraftStore } from "@/features/offline/drafts"
+import { removeCurrentBrowserPushSubscription } from "@/features/notifications/push-actions"
+import { clearPushBeforeSignOut } from "@/features/notifications/push-sign-out"
 
 export function SignOutForm({ userId }: { userId: string }) {
+  const clearCurrentPush = () =>
+    clearPushBeforeSignOut({
+      getSubscription: async () => (await navigator.serviceWorker?.getRegistration("/"))?.pushManager.getSubscription(),
+      removeOnServer: removeCurrentBrowserPushSubscription,
+    })
   const [confirmClear, setConfirmClear] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState("")
@@ -22,6 +29,7 @@ export function SignOutForm({ userId }: { userId: string }) {
         setConfirmClear(true)
         return
       }
+      await clearCurrentPush()
       await signOut()
     } catch {
       setError("Saved drafts couldn't be checked. Try again before signing out.")
@@ -35,6 +43,7 @@ export function SignOutForm({ userId }: { userId: string }) {
     setError("")
     try {
       await getBrowserTaskDraftStore().clearForUser(userId)
+      await clearCurrentPush()
       await signOut()
     } catch {
       setError("Saved drafts couldn't be cleared. You are still signed in.")

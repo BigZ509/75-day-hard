@@ -74,6 +74,12 @@ MIT License, Copyright (c) 2023 shadcn. https://github.com/shadcn-ui/ui
 Copied with the shadcn CLI 4.24.1 (milestone M1): `components/ui/{input,label,textarea,alert,card,drawer}.tsx`. Only local
 change: each file imports `cn` from `@/lib/utils` (the project's existing helper) instead of the `cn` npm package.
 
+## web-push (Supabase Edge worker only)
+Mozilla Public License 2.0 (MPL-2.0). https://github.com/web-push-libs/web-push. License text: https://www.mozilla.org/en-US/MPL/2.0/
+`web-push@4.0.0` is imported unmodified at run time by `supabase/functions/dispatch-push` through Deno npm compatibility
+(pinned in `supabase/functions/dispatch-push/deno.json`, D-036). It is not vendored, not modified, and not a root npm
+dependency; its source stays available from the URL above as MPL-2.0 requires.
+
 ## npm dependencies (direct; exact versions pinned in `package.json`, all versions in `package-lock.json`)
 | Package | Version | License | Package | Version | License |
 |---|---|---|---|---|---|
