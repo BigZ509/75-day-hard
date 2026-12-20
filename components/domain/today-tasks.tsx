@@ -1,5 +1,6 @@
 "use client"
 
+import { Camera, Check, CircleCheck, LoaderCircle, Lock, RotateCcw, Users, X } from "lucide-react"
 import * as React from "react"
 
 import { PhotoProofField } from "@/components/domain/photo-proof-field"
@@ -7,7 +8,7 @@ import { OfflineTaskStatus, type LocalDraftState } from "@/components/domain/off
 import { TaskList, type TaskRow } from "@/components/domain/task-list"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
+import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -17,6 +18,8 @@ import { taskErrorMessage } from "@/lib/challenge/task-errors"
 import { newId } from "@/lib/util/id"
 import type { TodayTask } from "@/features/today/queries"
 import { SLOT_LABELS } from "@/lib/challenge/slots"
+
+type PhotoPhase = "idle" | "sending" | "saving"
 
 /** Today's checklist with a one-tap drawer per task (kit: "one-tap task drawer"). */
 export function TodayTasks({ tasks, userId }: { tasks: TodayTask[]; userId: string }) {
@@ -32,7 +35,17 @@ export function TodayTasks({ tasks, userId }: { tasks: TodayTask[]; userId: stri
   const [retryOwnerId] = React.useState(createRetryOwnerId)
   const retryingRef = React.useRef(false)
   const recoveryTimerRef = React.useRef<number | null>(null)
+  const [phase, setPhase] = React.useState<PhotoPhase>("idle")
+  const trigger = React.useRef<HTMLButtonElement | null>(null)
+  const receipt = React.useRef<HTMLDivElement | null>(null)
   const open = tasks.find((t) => t.id === openId) ?? null
+  const isPhoto = open?.evidence[0] === "photo"
+
+  function finish(message: string) {
+    setPhase("idle")
+    setAnnouncement(message)
+    setOpenId(null)
+  }
 
   React.useEffect(() => () => {
     if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current)
@@ -101,7 +114,8 @@ export function TodayTasks({ tasks, userId }: { tasks: TodayTask[]; userId: stri
             await store.remove(userId, claimed.taskId)
             setDrafts((items) => items.filter((item) => item.taskId !== claimed.taskId))
             setOpenId((current) => current === claimed.taskId ? null : current)
-            setAnnouncement(`Task done: +${receipt.xp} XP, ${receipt.xpToday} XP today.`)
+            const synced = SLOT_LABELS[tasks.find((task) => task.id === claimed.taskId)?.slotId ?? ""]?.title ?? "Task"
+            setAnnouncement(`${synced} done · +${receipt.xp} XP`)
           } catch (error) {
             const failed: TaskDraft = {
               ...processingDraft,
@@ -153,14 +167,19 @@ export function TodayTasks({ tasks, userId }: { tasks: TodayTask[]; userId: stri
     setActiveDraft(null)
   }, [])
 
+  // Reading the draft is async: a slower read from an earlier tap must not open its task over a later one.
+  const openRequest = React.useRef(0)
   const openTask = async (row: TaskRow) => {
+    const request = ++openRequest.current
+    let draft: TaskDraft | null
     try {
-      const draft = await store?.get(userId, row.id)
-      setActiveDraft(draft ?? drafts.find((item) => item.taskId === row.id) ?? null)
+      draft = (await store?.get(userId, row.id)) ?? drafts.find((item) => item.taskId === row.id) ?? null
     } catch {
       setStorageUnavailable(true)
-      setActiveDraft(drafts.find((item) => item.taskId === row.id) ?? null)
+      draft = drafts.find((item) => item.taskId === row.id) ?? null
     }
+    if (request !== openRequest.current) return
+    setActiveDraft(draft)
     setOpenId(row.id)
   }
 
@@ -182,54 +201,252 @@ export function TodayTasks({ tasks, userId }: { tasks: TodayTask[]; userId: stri
 
   return (
     <>
-      <TaskList rows={rows} onOpen={openTask} />
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
-      <Drawer open={Boolean(open)} onOpenChange={(isOpen) => !isOpen && setOpenId(null)}>
-        <DrawerContent>
-          {open ? (
-            <TaskForm
-              key={`${open.id}:${activeDraft?.status === "retrying" || activeDraft?.status === "failed" ? activeDraft.status : "stable"}`}
-              task={open}
-              userId={userId}
-              draft={activeDraft}
-              store={store}
-              storageUnavailable={storageUnavailable}
-              onDraftChange={saveDraftInList}
-              onDiscard={() => discardDraft(open.id)}
-              onDone={(message) => {
-                void discardDraft(open.id)
-                setAnnouncement(message)
-                setOpenId(null)
-              }}
-            />
-          ) : null}
+      <div ref={receipt} role="status" tabIndex={-1} className="empty:sr-only focus:outline-none">
+        {announcement && (
+          <p className="bg-success/10 flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium">
+            <CircleCheck className="text-success size-5 shrink-0" aria-hidden="true" />
+            {announcement}
+          </p>
+        )}
+      </div>
+      <TaskList rows={rows} onOpen={(row, button) => {
+        trigger.current = button
+        setAnnouncement("")
+        void openTask(row)
+      }} />
+      {/* Keep the submission attached to its drawer until the server responds. */}
+      <Drawer open={Boolean(open)} autoFocus={isPhoto} dismissible={phase === "idle"} onOpenChange={(isOpen) => !isOpen && setOpenId(null)}>
+        <DrawerContent
+          className="motion-reduce:animate-none! motion-reduce:transition-none! data-[vaul-drawer-direction=bottom]:rounded-t-3xl [&>div:first-child]:mt-3 [&>div:first-child]:h-1 [&>div:first-child]:w-10 [&>div:first-child]:bg-border"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // A completed task is no longer a button after the server refresh.
+            const opener = trigger.current
+            if (opener?.isConnected) opener.focus()
+            else receipt.current?.focus()
+          }}
+        >
+          {open && (() => {
+            const draftProps: DraftProps = {
+              userId,
+              draft: activeDraft,
+              store,
+              storageUnavailable,
+              onDraftChange: saveDraftInList,
+              onDiscard: () => discardDraft(open.id),
+            }
+            // Remount when a retry starts or fails so the form shows the stored draft, not stale local state.
+            const key = `${open.id}:${phase === "idle" && (activeDraft?.status === "retrying" || activeDraft?.status === "failed") ? activeDraft.status : "stable"}`
+            const onDone = (message: string) => {
+              void discardDraft(open.id)
+              finish(message)
+            }
+            return isPhoto ? (
+              <PhotoTaskForm key={key} task={open} onDone={onDone} phase={phase} setPhase={setPhase} {...draftProps} />
+            ) : (
+              <TaskForm key={key} task={open} onDone={onDone} {...draftProps} />
+            )
+          })()}
         </DrawerContent>
       </Drawer>
     </>
   )
 }
 
-function TaskForm({
-  task,
-  userId,
-  draft,
-  store,
-  storageUnavailable,
-  onDraftChange,
-  onDiscard,
-  onDone,
-}: {
-  task: TodayTask
+/** Local-draft wiring shared by both drawers (T-005): the stored draft, its store and where changes go. */
+type DraftProps = {
   userId: string
   draft: TaskDraft | null
   store: TaskDraftStore | null
   storageUnavailable: boolean
   onDraftChange: (draft: TaskDraft) => void
   onDiscard: () => void
-  onDone: (message: string) => void
-}) {
+}
+
+type TaskFormProps = DraftProps & { task: TodayTask; onDone: (message: string) => void }
+
+type PhotoTaskFormProps = TaskFormProps & { phase: PhotoPhase; setPhase: (phase: PhotoPhase) => void }
+
+function PhotoTaskForm({ task, onDone, phase, setPhase, userId, draft, store, storageUnavailable, onDraftChange, onDiscard }: PhotoTaskFormProps) {
+  const label = SLOT_LABELS[task.slotId]?.title ?? task.slotId
+  const [idempotencyKey] = React.useState(() => draft?.idempotencyKey ?? newId())
+  const [photo, setPhoto] = React.useState<File | null>(() =>
+    draft?.photo ? new File([draft.photo], "proof.jpg", { type: "image/jpeg" }) : null,
+  )
+  const [shared, setShared] = React.useState(draft?.photoShared ?? true)
+  // Opt-in only (T-005): a photo stays on this device only when the member asks for offline retry.
+  const [keepPhotoLocally, setKeepPhotoLocally] = React.useState(Boolean(draft?.photo))
+  const [error, setError] = React.useState("")
+  const [draftState, setDraftState] = React.useState<TaskDraft | null>(draft)
+  const [draftStatus, setDraftStatus] = React.useState<LocalDraftState | undefined>(draft?.status ?? (storageUnavailable ? "save_failed" : undefined))
+  const draftWriteChain = React.useRef<Promise<unknown>>(Promise.resolve())
+  const busy = phase !== "idle"
+
+  // Writes run one after another so an older choice can never land after a newer one.
+  function writeDraft(choice: { photo: File | null; shared: boolean; keep: boolean }, status?: TaskDraft["status"]) {
+    const next: TaskDraft = {
+      userId,
+      taskId: task.id,
+      evidenceKind: "photo",
+      idempotencyKey,
+      fields: {},
+      ...(choice.keep && choice.photo ? { photo: choice.photo } : {}),
+      photoShared: choice.shared,
+      localCreatedAt: draftState?.localCreatedAt ?? Date.now(),
+      status: status ?? (draftState?.status === "failed" ? "draft" : (draftState?.status ?? "draft")),
+      retryCount: draftState?.retryCount ?? 0,
+    }
+    putDraft(next)
+  }
+
+  function putDraft(next: TaskDraft) {
+    if (!store) {
+      setDraftStatus("save_failed")
+      return
+    }
+    const write = draftWriteChain.current.then(() => store.put(next))
+    draftWriteChain.current = write.catch(() => undefined)
+    setDraftStatus("saving")
+    void write.then((saved) => {
+      setDraftState(saved)
+      setDraftStatus(saved.status)
+      onDraftChange(saved)
+    }, () => setDraftStatus("save_failed"))
+  }
+
+  // The photo field reports a prepared photo from a handler made before it started preparing, so merge each change
+  // into the latest choice (a ref), never into that render's values: a Share toggle made meanwhile must stay.
+  const choiceRef = React.useRef({ photo, shared, keep: keepPhotoLocally })
+
+  function edit(change: Partial<{ photo: File | null; shared: boolean; keep: boolean }>) {
+    const choice = { ...choiceRef.current, ...change }
+    choiceRef.current = choice
+    setPhoto(choice.photo)
+    setShared(choice.shared)
+    setKeepPhotoLocally(choice.keep)
+    setError("")
+    writeDraft(choice)
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !photo) return
+    if (!navigator.onLine) {
+      // Offline: queue the kept photo as pending. No XP until the server accepts it after reconnecting.
+      if (!keepPhotoLocally) {
+        setError("To retry this photo offline, select “Keep this photo on this device for offline retry” first.")
+        return
+      }
+      setError("")
+      writeDraft({ photo, shared, keep: true }, "pending")
+      return
+    }
+    const form = new FormData(event.currentTarget)
+    setError("")
+    setPhase("sending")
+    const body = new FormData()
+    body.set("taskId", task.id)
+    body.set("file", photo)
+    const response = await fetch("/api/proof", { method: "POST", body }).catch(() => null)
+    const result = response ? ((await response.json().catch(() => ({}))) as { intentId?: string; error?: string }) : {}
+    if (!response?.ok || !result.intentId) {
+      setError(taskErrorMessage({ message: result.error ?? "upload_failed" }))
+      setPhase("idle")
+      return
+    }
+
+    // An upload only provides an intent. Wait for the server's XP receipt before closing.
+    setPhase("saving")
+    form.set("fields", JSON.stringify({ intent_id: result.intentId, shared }))
+    const receipt: CompleteState = await completeTask({}, form).catch(() => ({
+      error: "Couldn't confirm completion. Check Today before retrying.",
+    }))
+    if (receipt.xp !== undefined) {
+      await draftWriteChain.current
+      onDone(`${label} proof accepted · +${receipt.xp} XP`)
+    } else {
+      setError(receipt.error ?? taskErrorMessage(null))
+      setPhase("idle")
+    }
+  }
+
+  // Same as the other drawer: the stored draft goes back to pending and the retry loop picks it up.
+  const retryDraft = () => {
+    if (!draftState) return
+    const pendingDraft: TaskDraft = { ...draftState, status: "pending" }
+    delete pendingDraft.lastError
+    putDraft(pendingDraft)
+  }
+
+  const status = phase === "sending" ? "Sending photo…" : phase === "saving" ? "Saving…" : null
+  return (
+    <form onSubmit={submit} className="relative mx-auto min-h-0 w-full max-w-md space-y-4 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <input type="hidden" name="taskId" value={task.id} />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <DrawerHeader className="relative p-0 pr-12 text-left!">
+        <DrawerTitle className="text-xl tracking-tight">{label}</DrawerTitle>
+        <DrawerDescription className="wrap-anywhere">{task.target} · {task.xp} XP</DrawerDescription>
+      </DrawerHeader>
+      <div className="space-y-3 [&_button]:min-h-12 [&_button]:rounded-xl [&_button]:px-2 [&_img]:max-h-[min(26dvh,14rem)] [&_img]:bg-muted [&_p:empty]:hidden">
+        <div role="status" className="flex items-center gap-2 text-sm font-medium">
+          {photo && !busy && !error ? <Check className="size-4" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
+          {busy || error ? "Photo preview" : photo ? "Photo ready" : "Photo required"}
+        </div>
+        <PhotoProofField photo={photo} disabled={busy} onChange={(file) => edit({ photo: file })} />
+        {photo ? (
+          <>
+            <PhotoRetentionChoice checked={keepPhotoLocally} disabled={busy} onChange={(checked) => edit({ keep: checked })} />
+            {!keepPhotoLocally ? <p className="text-muted-foreground text-sm">The photo stays in memory only. Select it again if you leave before it uploads.</p> : null}
+          </>
+        ) : draftState ? (
+          <p className="text-muted-foreground text-sm">This photo wasn&apos;t saved on this device. Choose it again before retrying.</p>
+        ) : null}
+      </div>
+      <label className="bg-muted/50 has-focus-visible:ring-ring relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl p-3 has-focus-visible:ring-2">
+        <input
+          type="checkbox"
+          checked={shared}
+          onChange={(event) => edit({ shared: event.target.checked })}
+          disabled={busy}
+          className="absolute inset-0 size-full cursor-pointer appearance-none rounded-xl opacity-0"
+        />
+        {shared ? <Users className="size-5 shrink-0" aria-hidden="true" /> : <Lock className="size-5 shrink-0" aria-hidden="true" />}
+        <span className="flex-1">
+          <span className="block font-medium">Share with squad</span>
+          <span className="text-foreground/75 block text-sm">{shared ? "Your squad can see this photo." : "Only you can see this photo."}</span>
+        </span>
+        <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 rounded-full p-1 ${shared ? "bg-primary justify-end" : "bg-muted-foreground justify-start"}`}>
+          <span className="bg-background size-4 rounded-full" />
+        </span>
+      </label>
+      {error && (
+        <Alert className="border-destructive/50">
+          <AlertDescription className="text-foreground">{error}</AlertDescription>
+        </Alert>
+      )}
+      <OfflineTaskStatus
+        status={storageUnavailable && !draftState ? "save_failed" : draftStatus}
+        errorCode={draftState?.lastError}
+        onRetry={!busy && draftStatus === "failed" && draftState?.lastError !== "deadline_passed" ? retryDraft : undefined}
+        onDiscard={draftState && !busy ? () => { void draftWriteChain.current.then(onDiscard) } : undefined}
+      />
+      <div className="space-y-2">
+        <Button type="submit" className="h-12 w-full rounded-xl text-base" disabled={busy || !photo}>
+          {busy ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : error ? <RotateCcw aria-hidden="true" /> : null}
+          <span aria-live="polite">{status ?? (error ? "Retry upload" : "Submit photo")}</span>
+        </Button>
+        <p className="text-muted-foreground text-center text-sm">XP counts once your proof is accepted.</p>
+      </div>
+      <DrawerClose asChild>
+        <Button type="button" variant="ghost" disabled={busy} className="absolute top-3 right-3 size-11 rounded-full" aria-label="Close photo proof">
+          <X className="size-5" aria-hidden="true" />
+        </Button>
+      </DrawerClose>
+    </form>
+  )
+}
+
+function TaskForm({ task, userId, draft, store, storageUnavailable, onDraftChange, onDiscard, onDone }: TaskFormProps) {
   const [state, action, pending] = React.useActionState(completeTask, {} as CompleteState)
   // One key per drawer opening: a double tap or a retry sends the same key, so it can only score once.
   const [idempotencyKey] = React.useState(() => draft?.idempotencyKey ?? newId()) // works on plain-http phone pages too (review R3)
@@ -252,7 +469,7 @@ function TaskForm({
   const draftWriteChain = React.useRef<Promise<void>>(Promise.resolve())
 
   React.useEffect(() => {
-    if (state.xp !== undefined) onDone(`${label} done: +${state.xp} XP, ${state.xpToday} XP today.`)
+    if (state.xp !== undefined) onDone(`${label} done · +${state.xp} XP`)
   }, [state, label, onDone])
 
   const set = (name: string) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -277,7 +494,7 @@ function TaskForm({
   const [photo, setPhoto] = React.useState<File | null>(() =>
     draft?.photo ? new File([draft.photo], "proof.jpg", { type: "image/jpeg" }) : null,
   )
-  const [shared, setShared] = React.useState(kind === "photo" ? (draft?.photoShared ?? true) : false)
+  const [shared] = React.useState(kind === "photo" ? (draft?.photoShared ?? true) : false)
   const [uploadError, setUploadError] = React.useState("")
   const [uploading, startUpload] = React.useTransition()
   const [photoSent, setPhotoSent] = React.useState(false) // upload done, completion being saved
@@ -439,38 +656,6 @@ function TaskForm({
         <Field id="count" label="Glasses or bottles" type="number" value={values.count} onChange={set("count")} />
       ) : kind === "written_response" ? (
         <Field id="text" label="Your reflection" multiline value={values.text} onChange={set("text")} />
-      ) : kind === "photo" ? (
-        <>
-          {/* Locked while sending: the photo and the sharing choice that go out must be the ones on screen (review 03 R1). */}
-          <PhotoProofField photo={photo} onChange={(selected) => { setPhoto(selected); markEdited() }} disabled={uploading || pending} />
-          {photo ? (
-            <>
-              <PhotoRetentionChoice checked={keepPhotoLocally} disabled={uploading || pending} onChange={(checked) => { setKeepPhotoLocally(checked); markEdited() }} />
-              {!keepPhotoLocally ? <p className="text-muted-foreground text-sm">The photo stays in memory only. Select it again if you leave before it uploads.</p> : null}
-            </>
-          ) : draftState?.evidenceKind === "photo" ? (
-            <p className="text-muted-foreground text-sm">This photo wasn&apos;t saved on this device. Choose it again before retrying.</p>
-          ) : null}
-          <label className="group has-[:focus-visible]:ring-ring/50 has-[:disabled]:opacity-60 relative flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 has-[:focus-visible]:ring-[3px]">
-            {/* The real checkbox covers the whole row (44px target); the box on the right shows its state. */}
-            <input
-              type="checkbox"
-              checked={shared}
-              onChange={(event) => { setShared(event.target.checked); markEdited() }}
-              disabled={uploading || pending}
-              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg opacity-0"
-            />
-            <span>
-              <span className="block font-medium">Share with squad</span>
-              <span className="text-muted-foreground block text-sm">Off keeps this photo private to you.</span>
-            </span>
-            <span aria-hidden="true" className="border-primary group-has-[:checked]:bg-primary flex size-5 shrink-0 items-center justify-center rounded border">
-              <svg viewBox="0 0 16 16" className="text-primary-foreground size-3.5 opacity-0 group-has-[:checked]:opacity-100" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M3 8.5 6.5 12 13 4.5" />
-              </svg>
-            </span>
-          </label>
-        </>
       ) : kind === "journal_or_photo" ? (
         <>
           <div aria-label="Meal evidence" className="grid grid-cols-2 gap-2" role="group">

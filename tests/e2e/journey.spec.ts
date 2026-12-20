@@ -14,6 +14,9 @@ import { screenshotPath } from "./support/screenshot-path"
 test.use({ storageState: { cookies: [], origins: [] } })
 
 const SHOTS = screenshotPath("docs/screenshots/m1")
+// These server actions cross Supabase and revalidate the route; the full viewport matrix can take longer than the
+// default 5s assertion timeout under load even when the action succeeds.
+const SERVER_ACTION_TIMEOUT = 15_000
 /** Screens new in Milestone 2 go to their own folder (plan stage F). */
 const M2_SCREENS = new Set(["photo-proof-drawer", "friends-day-closed", "rankings-week", "rankings-final", "journey-checkin", "journey-checkin-unlocked", "journey", "journey-perfect-day", "friends-live", "journey-recap"])
 
@@ -96,7 +99,7 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await expect(bob.getByTestId("task-status")).toHaveCount(8)
   // M2: workout and movement are unlocked (photo proof, D-028), so they're tappable like the others.
   await expect(bob.getByRole("button", { name: /^Workout/ })).toBeVisible()
-  await expect(bob.getByText("Photo required · 20 XP")).toBeVisible()
+  await expect(bob.getByRole("button", { name: /^Workout.*Photo required.*20 XP/ })).toBeVisible()
   await check(bob, info, "today-active")
 
   // Reading: book, amount, one takeaway.
@@ -110,6 +113,7 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await drawer.getByRole("button", { name: "Mark done" }).click()
   await expect(drawer).toBeHidden()
   await expect(bob.getByText("10/100 XP")).toBeVisible()
+  await expect(bob.getByRole("status").filter({ hasText: "Reading done" })).toHaveText("Reading done · +10 XP")
 
   // M2 stage E: Alice watches Friends while Bob completes Hydration. She gets a live message and the new line within
   // 5 seconds, with no reload, and her unread count goes up.
@@ -126,7 +130,7 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await expect(alice.getByRole("link", { name: /^Friends, \d+ unread$/ })).toBeVisible()
   await check(alice, info, "friends-live")
   await alice.getByRole("button", { name: /^Mark \d+ read$/ }).click()
-  await expect(alice.getByRole("link", { name: "Friends", exact: true })).toBeVisible() // no unread count any more
+  await expect(alice.getByRole("link", { name: "Friends", exact: true })).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT }) // no unread count any more
   await expect(alice.getByText("New", { exact: true })).toHaveCount(0)
   await expect(bob.getByText("15/100 XP")).toBeVisible()
   await expect(bob.getByText("Today: 2/8 completed")).toBeVisible()
@@ -157,7 +161,16 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await workout.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/workout-with-exif.jpg")
   await expect(workout.getByRole("img", { name: "Your photo, ready to send" })).toBeVisible()
   await expect(workout.getByRole("checkbox", { name: /Share with squad/ })).toBeChecked() // shared by default (D-026)
+  await expect(workout.getByText("Photo ready")).toBeVisible()
   await check(bob, info, "photo-proof-drawer")
+  await bob.route("**/api/proof", (route) => route.abort("failed"), { times: 1 })
+  await workout.getByRole("button", { name: "Submit photo" }).click()
+  await expect(workout.getByRole("alert")).toContainText("Couldn't send the photo")
+  await expect(workout.getByRole("img", { name: "Your photo, ready to send" })).toBeVisible()
+  await expect(bob.getByText("20/100 XP")).toBeVisible()
+  await expect(bob.getByText(/proof accepted/)).toHaveCount(0)
+  await expectPhoneRules(bob)
+  await bob.screenshot({ path: info.outputPath("retry.png") })
   // Hold the upload so we can see the form while it's sending: the sharing choice and the photo are locked, so what
   // goes out is what's on screen (review 03 R1).
   let release!: () => void
@@ -166,14 +179,23 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
     await held
     await route.continue()
   })
-  await workout.getByRole("button", { name: "Mark done" }).click()
+  await workout.getByRole("button", { name: "Retry upload" }).click()
   await expect(workout.getByRole("button", { name: "Sending photo…" })).toBeDisabled()
   await expect(workout.getByRole("checkbox", { name: /Share with squad/ })).toBeDisabled()
   await expect(workout.getByRole("button", { name: "Choose photo" })).toBeDisabled()
+  await expect(workout.getByRole("button", { name: "Retake" })).toBeDisabled()
+  await expect(workout.getByRole("button", { name: "Close photo proof" })).toBeDisabled()
+  await bob.keyboard.press("Escape")
+  await expect(workout).toHaveAttribute("data-state", "open")
+  await expect(workout.getByRole("checkbox", { name: /Share with squad/ })).toBeChecked()
+  await expect(bob.getByText("20/100 XP")).toBeVisible()
   release()
   await expect(workout).toBeHidden()
   await bob.unroute("**/api/proof")
   await expect(bob.getByText("40/100 XP")).toBeVisible()
+  await expect(bob.getByRole("status").filter({ hasText: "Workout proof accepted" })).toContainText("+20 XP")
+  await expect(bob.getByRole("button", { name: /^Workout/ })).toHaveCount(0)
+  await bob.screenshot({ path: info.outputPath("accepted.png") })
 
   await bob.getByRole("button", { name: /^Movement/ }).click()
   const movement = bob.getByRole("dialog", { name: "Movement" })
@@ -197,9 +219,16 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   expect([notHis.status(), (await notHis.json()).error]).toEqual([403, "forbidden"])
   await movement.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/workout-with-exif.jpg")
   await movement.getByRole("checkbox", { name: /Share with squad/ }).uncheck() // this one stays private
-  await movement.getByRole("button", { name: "Mark done" }).click()
+  await expect(movement.getByText("Only you can see this photo.")).toBeVisible()
+  await movement.getByRole("button", { name: "Submit photo" }).click()
   await expect(movement.getByRole("button", { name: "Saving…" })).toBeDisabled()
   await expect(movement.getByRole("checkbox", { name: /Share with squad/ })).toBeDisabled()
+  await expect(movement.getByRole("button", { name: "Close photo proof" })).toBeDisabled()
+  await bob.keyboard.press("Escape")
+  await expect(movement).toHaveAttribute("data-state", "open")
+  await expect(movement.getByRole("checkbox", { name: /Share with squad/ })).not.toBeChecked()
+  await expect(bob.getByText("40/100 XP")).toBeVisible()
+  await expect(bob.getByText(/Movement proof accepted/)).toHaveCount(0)
   releaseSave()
   await expect(movement).toBeHidden()
   await bob.unroute("**/today")
@@ -216,7 +245,7 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
     const drawer = bob.getByRole("dialog", { name: slot })
     await fill(drawer)
     await drawer.getByRole("button", { name: "Mark done" }).click()
-    await expect(drawer).toBeHidden()
+    await expect(drawer).toBeHidden({ timeout: SERVER_ACTION_TIMEOUT })
   }
   await expect(bob.getByText("100/100 XP")).toBeVisible()
 
