@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "title": "Sample study plan",
+  "description": "A synthetic two-week plan for the browser tests. Day 1 and day 4 have nothing due on purpose (rest days).",
+  "durationDays": 14,
+  "milestones": [
+    {
+      "title": "Foundations",
+      "startDayOffset": 0,
+      "notes": "Get the basics in place.",
+      "tasks": [
+        {
+          "title": "Read the course overview",
+          "dayOffset": 0,
+          "estimatedMinutes": 30,
+          "definitionOfDone": "You can list the course's three main topics.",
+          "resourceUrls": ["https://example.com/overview"],
+          "optional": false
+        },
+        {
+          "title": "Complete practice set 1",
+          "dayOffset": 2,
+          "estimatedMinutes": 45,
+          "definitionOfDone": "All ten exercises attempted.",
+          "resourceUrls": ["https://example.com/practice-1"],
+          "optional": false
+        },
+        {
+          "title": "Summarize chapter 2",
+          "dayOffset": 4,
+          "estimatedMinutes": 40,
+          "definitionOfDone": "A one-page summary in your notebook.",
+          "resourceUrls": [],
+          "optional": false
+        },
+        {
+          "title": "Bonus reading",
+          "dayOffset": 5,
+          "estimatedMinutes": 20,
+          "definitionOfDone": "Skimmed once.",
+          "resourceUrls": ["https://example.com/bonus"],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "title": "Practice",
+      "startDayOffset": 7,
+      "tasks": [
+        {
+          "title": "Complete practice set 2",
+          "dayOffset": 7,
+          "estimatedMinutes": 45,
+          "definitionOfDone": "All ten exercises attempted.",
+          "resourceUrls": ["https://example.com/practice-2"],
+          "optional": false
+        },
+        {
+          "title": "Take the sample quiz",
+          "dayOffset": 9,
+          "estimatedMinutes": 30,
+          "definitionOfDone": "Score recorded in your notebook.",
+          "resourceUrls": [],
+          "optional": false
+        }
+      ]
+    }
+  ],
+  "preparation": [
+    {
+      "title": "Set up a study notebook",
+      "description": "Any paper or digital notebook works.",
+      "resourceUrls": ["https://example.com/notebook"]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { ChallengeLinks } from "@/components/domain/challenge-links"
@@ -5,6 +6,7 @@ import { CreateSquadForm } from "@/components/domain/create-squad-form"
 import { NameForm } from "@/components/domain/name-form"
 import { SquadCard } from "@/components/domain/squad-card"
 import { ThemeToggle } from "@/components/domain/theme-toggle"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { SignOutForm } from "@/components/domain/sign-out-form"
 import { PushControls } from "@/features/notifications/push-controls"
@@ -69,6 +71,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <PushControls initial={pushSettings} publicKey={process.env.VAPID_PUBLIC_KEY || ""} />
 
       {challenge ? <ChallengeLinks ctx={challenge} /> : null}
+
+      <Button asChild variant="outline" className="h-11 w-full">
+        <Link href="/roadmaps">Personal roadmaps</Link>
+      </Button>
 
       <SignOutForm userId={auth.user.id} />
     </div>
