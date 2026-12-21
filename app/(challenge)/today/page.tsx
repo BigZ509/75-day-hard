@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import { ChallengeProgress } from "@/components/domain/challenge-progress"
 import { FriendStatus } from "@/components/domain/friend-status"
+import { RoadmapCard } from "@/components/domain/roadmap-card"
 import { SetupChecklist, setupSteps } from "@/components/domain/setup-checklist"
 import { ThemeToggle } from "@/components/domain/theme-toggle"
 import { TodayTasks } from "@/components/domain/today-tasks"
@@ -11,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { MilestoneCard } from "@/components/ui/milestone-card"
 import { StreakBadge } from "@/components/ui/streak-badge"
 import { requireChallengeContext } from "@/features/challenge/require"
+import { getTodayRoadmap } from "@/features/roadmaps/today"
 import { getTodayData } from "@/features/today/queries"
 import { toCheckInMilestones, todayMilestones } from "@/lib/adapters/trophy"
 import { dateKeyToLocalDate } from "@/lib/challenge/day"
@@ -22,7 +24,14 @@ const DAILY_MAX_XP = 100
 export default async function TodayPage() {
   const ctx = await requireChallengeContext("/today")
   const setupDone = setupSteps(ctx).every((step) => step.done)
-  const today = setupDone ? await getTodayData(await createClient(), ctx) : null
+  const supabase = await createClient()
+  // The personal roadmap doesn't depend on challenge setup, so it loads alongside the challenge day. It's optional:
+  // if it fails to load, Today still shows the challenge (the primary workflow) and simply omits the card.
+  const roadmapLoad = getTodayRoadmap(supabase).catch((error: unknown) => {
+    console.error(error)
+    return null
+  })
+  const [today, roadmap] = await Promise.all([setupDone ? getTodayData(supabase, ctx) : null, roadmapLoad])
 
   return (
     <div className="space-y-6">
@@ -79,6 +88,8 @@ export default async function TodayPage() {
       ) : (
         <ActiveDay today={today} startDate={ctx.challenge.startDate} />
       )}
+
+      {roadmap && <RoadmapCard roadmap={roadmap} />}
     </div>
   )
 }

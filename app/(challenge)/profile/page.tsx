@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { ChallengeLinks } from "@/components/domain/challenge-links"
@@ -65,6 +66,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       )}
 
       {challenge ? <ChallengeLinks ctx={challenge} /> : null}
+
+      <Button asChild variant="outline" className="h-11 w-full">
+        <Link href="/roadmaps">Personal roadmaps</Link>
+      </Button>
 
       <form action={signOut}>
         <Button type="submit" variant="outline" className="h-11 w-full">

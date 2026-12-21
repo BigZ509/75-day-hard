@@ -20,3 +20,9 @@ and `DELETE`; `TRUNCATE`, `TRIGGER` and `REFERENCES` bypass it. So in the same m
    `set search_path = ''` that check `auth.uid()` themselves; revoke their `execute` from `public, anon`.
 5. Extend the privilege test in `tests/integration/groups-rls.test.ts` (the "final review F1" case) or add one like
    it, so `npm run test:db` fails if a client role keeps a privilege it shouldn't.
+
+**Exception: private, non-scoring data (D-040).** Personal roadmaps (`roadmaps`, `roadmap_milestones`, `roadmap_tasks`)
+are written by their owner directly: owner RLS policies on every operation (`user_id = auth.uid()`), `update` granted
+only on content columns, and composite `(parent_id, user_id)` foreign keys so a child can only sit under its owner's
+parent. Use this only for data that is private and never affects XP, results, the feed or notifications. See
+`migrations/20261221000000_roadmaps.sql` and the named exception in `tests/integration/privileges.test.ts`.
