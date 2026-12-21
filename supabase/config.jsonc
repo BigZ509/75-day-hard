@@ -6,6 +6,10 @@
   // working directory name when running `supabase init`.
   "project_id": "locked75",
 
+  "functions": {
+    "dispatch-push": { "verify_jwt": false }
+  },
+
   "api": {
     "enabled": true,
     // Port to use for the API URL.

@@ -53,6 +53,49 @@ describe("privileges on every public table", () => {
     )
     expect(extra).toEqual([])
   })
+
+  it("keeps push subscription material and delivery tables unreadable to clients", () => {
+    expect(
+      psql(
+        `select tablename || ' ' || rowsecurity::text from pg_tables
+         where schemaname = 'public' and tablename in ('push_subscriptions', 'notification_preferences') order by 1`
+      ),
+    ).toEqual(["notification_preferences true", "push_subscriptions true"])
+    expect(
+      psql(
+        `select has_table_privilege('anon', 'public.push_subscriptions', 'SELECT')::text,
+                has_table_privilege('authenticated', 'public.push_subscriptions', 'SELECT')::text,
+                has_table_privilege('authenticated', 'public.notification_preferences', 'SELECT')::text,
+                has_table_privilege('authenticated', 'private.push_delivery_outbox', 'SELECT')::text,
+                has_table_privilege('authenticated', 'vault.decrypted_secrets', 'SELECT')::text`
+      ),
+    ).toEqual(["false|false|false|false|false"])
+  })
+
+  it.each([
+    "public.claim_push_deliveries(integer,integer)",
+    "public.prepare_push_delivery(uuid,uuid)",
+    "public.complete_push_delivery(uuid,uuid)",
+    "public.fail_push_delivery(uuid,uuid,text,integer)",
+  ])("exposes worker RPC %s only to service_role", (fn) => {
+    expect(
+      psql(
+        `select has_function_privilege('anon', '${fn}', 'EXECUTE')::text,
+                has_function_privilege('authenticated', '${fn}', 'EXECUTE')::text,
+                has_function_privilege('service_role', '${fn}', 'EXECUTE')::text`
+      ),
+    ).toEqual(["false|false|true"])
+  })
+
+  it("keeps the push dispatch scheduler out of client roles' reach", () => {
+    expect(
+      psql(
+        `select has_function_privilege('anon', 'private.trigger_push_dispatch()', 'EXECUTE')::text,
+                has_function_privilege('authenticated', 'private.trigger_push_dispatch()', 'EXECUTE')::text,
+                has_function_privilege('public', 'private.trigger_push_dispatch()', 'EXECUTE')::text`
+      ),
+    ).toEqual(["false|false|false"])
+  })
 })
 
 describe("privileges on the owner-writable roadmap tables (D-040 exception)", () => {

@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env"
  * signed-out visitors out of the app (D-018). Pages still check the user themselves; this is the first gate, not the only one.
  */
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === "/sw.js") return NextResponse.next()
   // Without a backend nothing can sign in or load data, so fail closed with a clear 503 instead of crashing every page
   // with a 500 (production incident 2026-12-12: the deployment had no Supabase settings). Only the static component
   // playground still renders. Nothing is bypassed: there is no session to check and no data to show.

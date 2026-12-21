@@ -8,7 +8,9 @@ import { SquadCard } from "@/components/domain/squad-card"
 import { ThemeToggle } from "@/components/domain/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { signOut } from "@/features/auth/actions"
+import { SignOutForm } from "@/components/domain/sign-out-form"
+import { PushControls } from "@/features/notifications/push-controls"
+import { getPushSettings } from "@/features/notifications/push-queries"
 import { getChallengeContext } from "@/features/challenge/queries"
 import { getMySquads } from "@/features/squads/queries"
 import { DEFAULT_HANDLE } from "@/lib/auth/validation"
@@ -23,6 +25,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const handle = profile?.handle && profile.handle !== DEFAULT_HANDLE ? profile.handle : ""
   const squads = await getMySquads(supabase, auth.user.id)
   const challenge = squads.length ? await getChallengeContext(supabase, auth.user.id) : null
+  const pushSettings = await getPushSettings()
 
   return (
     <div className="space-y-6">
@@ -65,17 +68,15 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </Card>
       )}
 
+      <PushControls initial={pushSettings} publicKey={process.env.VAPID_PUBLIC_KEY || ""} />
+
       {challenge ? <ChallengeLinks ctx={challenge} /> : null}
 
       <Button asChild variant="outline" className="h-11 w-full">
         <Link href="/roadmaps">Personal roadmaps</Link>
       </Button>
 
-      <form action={signOut}>
-        <Button type="submit" variant="outline" className="h-11 w-full">
-          Sign out
-        </Button>
-      </form>
+      <SignOutForm userId={auth.user.id} />
     </div>
   )
 }

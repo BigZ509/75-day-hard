@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test"
 
 import { expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 import { latestCode, requestCode, signInThroughUi, testEmail } from "./support/auth"
 
 // Everything here starts signed out (fresh browser), unlike the route tests.
 test.use({ storageState: { cookies: [], origins: [] } })
 
-const SHOTS = "docs/screenshots/m1"
+const SHOTS = screenshotPath("docs/screenshots/m1")
 const TABS = ["/today", "/friends", "/rankings", "/journey", "/profile"]
 
 test("every app tab sends a signed-out visitor to sign-in, remembering where they were going (D-018)", async ({ page }) => {

@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test"
 
 import { contrastOf, expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 
 const ROUTES = ["/today", "/friends", "/rankings", "/journey", "/profile", "/playground"] as const
 const SCREENSHOT_ROUTES = new Set<string>(ROUTES) // every route (review T-001 R3)
-const SCREENSHOT_DIR = "docs/screenshots/m1"
+const SCREENSHOT_DIR = screenshotPath("docs/screenshots/m1")
 
 
 for (const route of ROUTES) {

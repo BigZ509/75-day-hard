@@ -3,10 +3,11 @@ import { expect, test, type Browser, type TestInfo } from "@playwright/test"
 import { admin, sha256 } from "./support/admin"
 import { signInThroughUi, testEmail } from "./support/auth"
 import { expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
-const SHOTS = "docs/screenshots/m1"
+const SHOTS = screenshotPath("docs/screenshots/m1")
 
 /** A separate signed-out browser for another person, with the same phone settings as this project. */
 async function personPage(browser: Browser, info: TestInfo) {

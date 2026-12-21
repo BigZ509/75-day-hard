@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 
 import { SLOT_LABELS, type Track } from "@/lib/challenge/slots"
+import type { DraftStatus } from "@/features/offline/drafts"
 import { cn } from "@/lib/utils"
 
 const SLOT_ICONS: Record<string, LucideIcon> = {
@@ -29,6 +30,8 @@ const SLOT_ICONS: Record<string, LucideIcon> = {
   personal_growth: Sprout,
 }
 
+const OFFLINE_LABELS: Record<DraftStatus, string> = { draft: "Saved", pending: "Pending", retrying: "Retrying", failed: "Retry needed" }
+
 const TRACK_HEADINGS: Record<Track, string> = { shared: "Shared commitments", personal: "Personal growth" }
 
 export interface TaskRow {
@@ -40,6 +43,7 @@ export interface TaskRow {
   evidence: string[]
   minutes: number | null
   locked?: boolean
+  offlineStatus?: DraftStatus
 }
 
 /**
@@ -66,6 +70,8 @@ export function TaskList({ rows: tasks, onOpen }: { rows: TaskRow[]; onOpen?: (t
                 const tappable = Boolean(onOpen) && !task.done && !task.locked
                 const photo = task.evidence[0] === "photo"
                 const requirement = photo ? "Photo required" : task.slotId === "nutrition" ? "Meal log" : task.minutes ? `${task.minutes} min log` : label.requirement
+                // A local draft's state (T-005) replaces the requirement line; it never means XP was awarded.
+                const offlineLabel = task.offlineStatus ? OFFLINE_LABELS[task.offlineStatus] : null
                 const row = (
                   <>
                     <span
@@ -80,8 +86,8 @@ export function TaskList({ rows: tasks, onOpen }: { rows: TaskRow[]; onOpen?: (t
                     <span className="min-w-0 flex-1">
                       <span className={cn("block text-base font-medium", isDone && "text-muted-foreground")}>{label.title}</span>
                       <span data-testid="task-status" className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                        {photo && tappable ? <Camera className="size-3.5 shrink-0" aria-hidden="true" /> : null}
-                        {isDone ? "Done" : task.locked ? "Locked" : requirement}
+                        {photo && tappable && !offlineLabel ? <Camera className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+                        {isDone ? "Done" : task.locked ? "Locked" : (offlineLabel ?? requirement)}
                       </span>
                     </span>
                     <span className="shrink-0 text-sm font-medium tabular-nums">{task.xp} XP</span>

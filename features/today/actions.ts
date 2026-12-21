@@ -7,9 +7,35 @@ import { createClient } from "@/lib/supabase/server"
 
 export interface CompleteState {
   error?: string
+  errorCode?: "deadline_passed" | "invalid_proof" | "submission_failed"
   /** Set after a successful completion: what the server credited */
   xp?: number
   xpToday?: number
+}
+
+export interface TaskEvidenceSubmission {
+  taskId: string
+  idempotencyKey: string
+  fields: unknown
+}
+
+/** Server-validated submission used by both the online form and the offline retry queue. */
+export async function submitTaskEvidence(input: TaskEvidenceSubmission): Promise<CompleteState> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("complete_task", {
+    p_task_id: input.taskId,
+    p_idempotency_key: input.idempotencyKey,
+    p_fields: input.fields,
+  })
+  if (error) return {
+    error: taskErrorMessage(error),
+    errorCode: error.message === "deadline_passed" || error.message === "invalid_proof"
+      ? error.message
+      : "submission_failed",
+  }
+  revalidatePath("/today")
+  const receipt = data as { xp: number; xp_today: number }
+  return { xp: receipt.xp, xpToday: receipt.xp_today }
 }
 
 /**
@@ -23,14 +49,9 @@ export async function completeTask(_previous: CompleteState, form: FormData): Pr
   } catch {
     return { error: taskErrorMessage({ message: "invalid_fields" }) }
   }
-  const supabase = await createClient()
-  const { data, error } = await supabase.rpc("complete_task", {
-    p_task_id: String(form.get("taskId") ?? ""),
-    p_idempotency_key: String(form.get("idempotencyKey") ?? ""),
-    p_fields: fields,
+  return submitTaskEvidence({
+    taskId: String(form.get("taskId") ?? ""),
+    idempotencyKey: String(form.get("idempotencyKey") ?? ""),
+    fields,
   })
-  if (error) return { error: taskErrorMessage(error) }
-  revalidatePath("/today")
-  const receipt = data as { xp: number; xp_today: number }
-  return { xp: receipt.xp, xpToday: receipt.xp_today }
 }

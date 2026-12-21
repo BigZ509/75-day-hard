@@ -43,6 +43,20 @@ describe("proxy", () => {
     expectCacheHeadersAndCookie(response)
   })
 
+  it("serves /sw.js to a signed-out visitor without a redirect or a session check", async () => {
+    const response = await proxy(new NextRequest("http://localhost/sw.js"))
+    expect(response.headers.get("location")).toBeNull()
+    expect(response.status).toBe(200)
+    // No session refresh ran, so no cookie is set on the public script.
+    expect(response.headers.get("set-cookie")).toBeNull()
+  })
+
+  it("does not treat look-alike paths as the public service worker", async () => {
+    for (const path of ["/sw.js/", "/sw.jsx", "/x/sw.js"]) {
+      expect((await proxy(new NextRequest(`http://localhost${path}`))).headers.get("location"), path).toContain("/sign-in?next=")
+    }
+  })
+
   it("forwards a signed-in visitor to the whole destination: query, extra '?', and #fragment", async () => {
     session.user = { id: "u1" }
     for (const next of ["/friends#top", "/friends?tab=x#top", "/friends?return=/foo?x=1"]) {
