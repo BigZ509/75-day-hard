@@ -1,14 +1,20 @@
-type PushMessage = { endpoint: string; keys: { p256dh: string; auth: string }; notificationId: string }
+type PushMessage = { endpoint: string; keys: { p256dh: string; auth: string }; notificationId: string; body: string }
 type PushResult = { status: number } | { networkError: true }
 type PushSender = { send(input: PushMessage): Promise<PushResult> }
 export type PushClaim = { deliveryId: string; leaseToken: string; notificationId: string }
-export type PushPreparation = { state: "send"; notificationId: string; endpoint: string; keys: { p256dh: string; auth: string } } | { state: "defer" } | { state: "cancel" } | { state: "lease_lost" }
+export type PushPreparation = { state: "send"; notificationId: string; endpoint: string; keys: { p256dh: string; auth: string }; body: string } | { state: "defer" } | { state: "cancel" } | { state: "lease_lost" }
 export type WorkerErrorCode = "endpoint_gone" | "provider_timeout" | "provider_rate_limited" | "provider_5xx" | "provider_network" | "provider_3xx" | "provider_4xx" | "vapid_invalid"
 export interface PushWorkerRpc { claim(limit: number, leaseSeconds: number): Promise<PushClaim[]>; prepare(id: string, token: string): Promise<PushPreparation>; complete(id: string, token: string): Promise<boolean>; fail(id: string, token: string, code: WorkerErrorCode, status: number | null): Promise<string> }
 export type WorkerSummary = { claimed: number; sent: number; deferred: number; cancelled: number; retried: number; terminal: number; leaseLost: number }
-/** The notification body. Only an id and generic copy: no names, squad text, or evidence ever leave the database here. */
-export function buildPushPayload(notificationId: string): string {
-  return JSON.stringify({ title: "LOCKED75", body: "There is new squad activity. Open LOCKED75 to catch up.", tag: notificationId, notificationId })
+const genericBody = "New squad activity in LOCKED75."
+function safeBody(value: unknown): string {
+  if (typeof value !== "string") return genericBody
+  const body = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim()
+  return body ? Array.from(body).slice(0, 120).join("") : genericBody
+}
+/** Task copy is informational and contains only the actor handle; it never asks a recipient to use the app. */
+export function buildPushPayload(notificationId: string, body: string): string {
+  return JSON.stringify({ title: "LOCKED75", body: safeBody(body), tag: notificationId, notificationId })
 }
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value.length > 0
 /** claim_push_deliveries rows arrive in snake_case from SQL; the worker reads camelCase. */
@@ -24,10 +30,10 @@ export function toPushClaims(rows: unknown): PushClaim[] {
  * (the caller records it as a failure) rather than delivered with an empty tag the service worker cannot open.
  */
 export function toPushPreparation(raw: unknown): PushPreparation {
-  const r = (raw ?? {}) as { state?: unknown; notification_id?: unknown; endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }
+  const r = (raw ?? {}) as { state?: unknown; notification_id?: unknown; endpoint?: unknown; body?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }
   if (r.state === "defer" || r.state === "cancel" || r.state === "lease_lost") return { state: r.state }
   if (r.state === "send" && nonEmpty(r.notification_id) && nonEmpty(r.endpoint) && nonEmpty(r.keys?.p256dh) && nonEmpty(r.keys?.auth)) {
-    return { state: "send", notificationId: r.notification_id, endpoint: r.endpoint, keys: { p256dh: r.keys.p256dh, auth: r.keys.auth } }
+    return { state: "send", notificationId: r.notification_id, endpoint: r.endpoint, keys: { p256dh: r.keys.p256dh, auth: r.keys.auth }, body: safeBody(r.body) }
   }
   throw new Error("invalid_prepare_result")
 }
@@ -55,7 +61,7 @@ export function createDispatchWorker(deps: { rpc: PushWorkerRpc; sender: PushSen
           if (prepared.state === "defer") { summary.deferred++; continue }
           if (prepared.state === "cancel") { summary.cancelled++; continue }
           if (prepared.state === "lease_lost") { summary.leaseLost++; continue }
-          const result = classifyPushResult(await deps.sender.send({ endpoint: prepared.endpoint, keys: prepared.keys, notificationId: prepared.notificationId }))
+          const result = classifyPushResult(await deps.sender.send({ endpoint: prepared.endpoint, keys: prepared.keys, notificationId: prepared.notificationId, body: prepared.body }))
           if (!result) { if (await deps.rpc.complete(claim.deliveryId, claim.leaseToken)) summary.sent++; else summary.leaseLost++; continue }
           const state = await deps.rpc.fail(claim.deliveryId, claim.leaseToken, result.code, result.status)
           if (state === "retry_scheduled") summary.retried++; else if (state === "lease_lost") summary.leaseLost++; else summary.terminal++

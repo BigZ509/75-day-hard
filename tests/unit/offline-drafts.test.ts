@@ -54,13 +54,14 @@ describe("per-user task drafts", () => {
     await expect(store.put(makeDraft({ fields: { note: "Lunch", idempotency_key: randomUUID() } as TaskDraft["fields"] }))).rejects.toThrow("invalid_draft")
   })
 
-  it("keeps nutrition photos private and accepts only compressed JPEG blobs", async () => {
+  it("keeps the per-photo sharing choice for nutrition photos and accepts only compressed JPEG blobs", async () => {
     const jpeg = new Blob(["jpeg bytes"], { type: "image/jpeg" })
     await expect(store.put(makeDraft({ fields: {}, photo: jpeg }))).resolves.toMatchObject({ photoShared: false })
+    await expect(store.put(makeDraft({ fields: {}, photo: jpeg, photoShared: true }))).resolves.toMatchObject({ photoShared: true })
     await expect(store.put(makeDraft({ fields: {}, photo: jpeg, uploadIntentId: randomUUID() }))).resolves.toMatchObject({ uploadIntentId: expect.any(String) })
     await expect(store.put(makeDraft({ uploadIntentId: randomUUID() }))).rejects.toThrow("invalid_draft")
     await expect(store.put(makeDraft({ fields: {}, photo: new Blob(["png"], { type: "image/png" }) }))).rejects.toThrow("invalid_draft")
-    await expect(store.put(makeDraft({ fields: {}, photoShared: true, photo: jpeg }))).rejects.toThrow("invalid_draft")
+    await expect(store.put(makeDraft({ evidenceKind: "written_response", fields: { text: "Done" }, photoShared: true }))).rejects.toThrow("invalid_draft")
   })
 
   it("isolates users and tasks and preserves one idempotency key per task", async () => {

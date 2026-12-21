@@ -494,7 +494,7 @@ function TaskForm({ task, userId, draft, store, storageUnavailable, onDraftChang
   const [photo, setPhoto] = React.useState<File | null>(() =>
     draft?.photo ? new File([draft.photo], "proof.jpg", { type: "image/jpeg" }) : null,
   )
-  const [shared] = React.useState(kind === "photo" ? (draft?.photoShared ?? true) : false)
+  const [shared, setShared] = React.useState(kind === "photo" || kind === "journal_or_photo" ? (draft?.photoShared ?? true) : false)
   const [uploadError, setUploadError] = React.useState("")
   const [uploading, startUpload] = React.useTransition()
   const [photoSent, setPhotoSent] = React.useState(false) // upload done, completion being saved
@@ -531,7 +531,7 @@ function TaskForm({ task, userId, draft, store, storageUnavailable, onDraftChang
       idempotencyKey,
       fields: draftFields(),
       ...(keepPhotoLocally && photo ? { photo } : {}),
-      photoShared: kind === "photo" ? shared : false,
+      photoShared: kind === "photo" || kind === "journal_or_photo" ? shared : false,
       localCreatedAt: draftState?.localCreatedAt ?? Date.now(),
       status,
       retryCount: draftState?.retryCount ?? 0,
@@ -571,7 +571,7 @@ function TaskForm({ task, userId, draft, store, storageUnavailable, onDraftChang
         idempotencyKey,
         fields: evidence as TaskDraft["fields"],
         ...(needsPhoto && photo ? { photo } : {}),
-        photoShared: kind === "photo" ? shared : false,
+        photoShared: kind === "photo" || kind === "journal_or_photo" ? shared : false,
         localCreatedAt: draftState?.localCreatedAt ?? Date.now(),
         status: "pending",
         retryCount: draftState?.retryCount ?? 0,
@@ -611,7 +611,7 @@ function TaskForm({ task, userId, draft, store, storageUnavailable, onDraftChang
         setUploadError(taskErrorMessage({ message: result.error ?? "upload_failed" }))
         return
       }
-      form.set("fields", JSON.stringify(kind === "photo" ? { intent_id: result.intentId, shared } : { intent_id: result.intentId, shared: false }))
+      form.set("fields", JSON.stringify({ intent_id: result.intentId, shared }))
       setPhotoSent(true)
       // After an await we're outside the transition; dispatch in a new one so `pending` ("Saving…") tracks the
       // completion too (review 07 R1).
@@ -692,7 +692,21 @@ function TaskForm({ task, userId, draft, store, storageUnavailable, onDraftChang
             <Field id="note" label="What you ate" hint="A short meal log is enough." multiline value={values.note} onChange={set("note")} />
           ) : (
             <div className="space-y-2">
-              <p className="text-muted-foreground text-sm">This photo stays private to you.</p>
+              <label className="bg-muted/50 has-focus-visible:ring-ring relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl p-3 has-focus-visible:ring-2">
+                <input
+                  type="checkbox"
+                  aria-label="Share with squad"
+                  checked={shared}
+                  onChange={(event) => { setShared(event.target.checked); markEdited() }}
+                  disabled={uploading || pending}
+                  className="absolute inset-0 size-full cursor-pointer appearance-none rounded-xl opacity-0"
+                />
+                {shared ? <Users className="size-5 shrink-0" aria-hidden="true" /> : <Lock className="size-5 shrink-0" aria-hidden="true" />}
+                <span className="flex-1">
+                  <span className="block font-medium">Share with squad</span>
+                  <span className="text-foreground/75 block text-sm">{shared ? "Your squad can see this photo." : "Only you can see this photo."}</span>
+                </span>
+              </label>
               <PhotoProofField photo={photo} onChange={(selected) => { setPhoto(selected); markEdited() }} disabled={uploading || pending} />
               {photo ? (
                 <>

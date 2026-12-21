@@ -106,7 +106,7 @@ function validateDraft(value: TaskDraft): TaskDraft {
     return invalidDraft()
   }
   if (value.evidenceKind === "counter_or_confirmation" && "count" in value.fields && "confirmed" in value.fields) return invalidDraft()
-  if (typeof value.photoShared !== "boolean" || (value.photoShared && value.evidenceKind !== "photo")) return invalidDraft()
+  if (typeof value.photoShared !== "boolean" || (value.photoShared && value.evidenceKind !== "photo" && value.evidenceKind !== "journal_or_photo")) return invalidDraft()
   if (typeof value.localCreatedAt !== "number" || !Number.isFinite(value.localCreatedAt)) return invalidDraft()
   if (!validStatuses.includes(value.status) || !Number.isInteger(value.retryCount) || value.retryCount < 0) return invalidDraft()
   if (value.retryStartedAt !== undefined && (typeof value.retryStartedAt !== "number" || !Number.isFinite(value.retryStartedAt))) return invalidDraft()

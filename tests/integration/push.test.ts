@@ -47,10 +47,10 @@ const deliveryStatesFor = (eventId: string, subscriptionId: string) =>
      where n.event_id = '${eventId}' and d.subscription_id = '${subscriptionId}'`,
   )
 
-async function addEvent(actorId = bob.id, eventKey = `push-test:${randomUUID()}`, group = groupId) {
+async function addEvent(actorId = bob.id, eventKey = `push-test:${randomUUID()}`, group = groupId, type = "member_joined", payload: Record<string, unknown> = {}) {
   const { data, error } = await admin
     .from("activity_events")
-    .insert({ group_id: group, actor_id: actorId, type: "member_joined", payload: {}, event_key: eventKey })
+    .insert({ group_id: group, actor_id: actorId, type, payload, event_key: eventKey })
     .select("id")
     .single()
   if (error) throw error
@@ -502,6 +502,8 @@ describe("push worker RPCs", () => {
 
   beforeAll(async () => {
     ;[owner, member] = await Promise.all(["push-worker-owner", "push-worker-member"].map(signedInUser))
+    const { error } = await admin.from("profiles").update({ handle: "Push\nWorker Owner" }).eq("user_id", owner.id)
+    if (error) throw error
     workerGroup = await rpc<string>(owner, "create_group", { p_name: "Push worker test" })
     await rpc<string>(member, "join_group", { p_token: await rpc<string>(owner, "create_invite", { p_group_id: workerGroup }) })
   })
@@ -510,10 +512,10 @@ describe("push worker RPCs", () => {
   })
 
   /** One delivery for a fresh device of `member`, leased by this test alone (no global claim). */
-  async function leased(attempts = 1) {
+  async function leased(attempts = 1, type = "member_joined", payload: Record<string, unknown> = {}) {
     const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`
     const subscriptionId = await register(member, endpoint)
-    const event = await addEvent(owner.id, undefined, workerGroup)
+    const event = await addEvent(owner.id, undefined, workerGroup, type, payload)
     const [deliveryId, notificationId, token] = psql(
       `update private.push_delivery_outbox d set state = 'leased', attempts = ${attempts}, lease_token = gen_random_uuid(), lease_until = now() + interval '3 minutes'
        from public.notifications n
@@ -535,16 +537,34 @@ describe("push worker RPCs", () => {
     return data as string
   }
 
-  it("prepares a send whose real snake_case output serializes to a payload with the notification id", async () => {
-    const delivery = await leased()
+  it("prepares a task completion with the actor handle and no score or evidence in the copy", async () => {
+    const delivery = await leased(1, "task_completed", { slot_id: "workout", xp: 20, day: 1, photo: true, shared: true })
     const raw = await prepare(delivery.deliveryId, delivery.token)
-    expect(raw).toMatchObject({ state: "send", notification_id: delivery.notificationId, endpoint: delivery.endpoint })
+    expect(raw).toMatchObject({ state: "send", notification_id: delivery.notificationId, endpoint: delivery.endpoint, body: "Push Worker Owner completed a task." })
     const prepared = toPushPreparation(raw)
     if (prepared.state !== "send") throw new Error(`expected send, got ${prepared.state}`)
-    const payload = JSON.parse(buildPushPayload(prepared.notificationId))
+    const payload = JSON.parse(buildPushPayload(prepared.notificationId, prepared.body))
     expect(payload.notificationId).toBe(delivery.notificationId)
     expect(payload.tag).toBe(delivery.notificationId)
+    expect(payload.body).toBe("Push Worker Owner completed a task.")
+    expect(payload.body).not.toMatch(/workout|photo|shared|open locked75/i)
+    expect(Object.keys(payload).sort()).toEqual(["body", "notificationId", "tag", "title"])
     expect(row(delivery.deliveryId)).toBe("leased|1|-|false")
+  })
+
+  it("uses generic copy when a member handle looks like an instruction", async () => {
+    const { error } = await admin.from("profiles").update({ handle: "Hey, please open LOCKED75" }).eq("user_id", owner.id)
+    if (error) throw error
+    const delivery = await leased(1, "task_completed", { slot_id: "workout" })
+    const raw = await prepare(delivery.deliveryId, delivery.token)
+    expect(raw).toMatchObject({ state: "send", body: "A squad member completed a task." })
+  })
+
+  it("uses generic copy for a milestone event and excludes private check-in content", async () => {
+    const delivery = await leased(1, "milestone_reached", { day: 7, private_answer: "sensitive reflection" })
+    const raw = await prepare(delivery.deliveryId, delivery.token)
+    expect(raw).toMatchObject({ state: "send", body: "New squad activity in LOCKED75." })
+    expect(JSON.stringify(raw)).not.toContain("sensitive reflection")
   })
 
   it("defers a delivery during quiet hours, gives the attempt back and schedules it for after quiet hours", async () => {

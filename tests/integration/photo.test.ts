@@ -117,12 +117,12 @@ describe("completing a photo task", () => {
 })
 
 describe("nutrition note-or-photo evidence (T05)", () => {
-  it("accepts a checked nutrition photo privately and keeps it out of the squad feed", async () => {
+  it("accepts a checked nutrition photo with its per-photo sharing choice", async () => {
     const nutrition = slot(await tasksOf(dave), "nutrition")
     const intent = await intentFor(dave, nutrition.id)
     await storeLikeTheRoute(intent)
 
-    const done = await complete(dave, nutrition.id, { intent_id: intent.intent_id, shared: false })
+    const done = await complete(dave, nutrition.id, { intent_id: intent.intent_id, shared: true })
     expect(done.error).toBeNull()
     expect(done.data).toMatchObject({ already_completed: false })
 
@@ -131,15 +131,15 @@ describe("nutrition note-or-photo evidence (T05)", () => {
       .select("object_path, shared, kind")
       .eq("daily_task_id", nutrition.id)
       .single()
-    expect(proof).toMatchObject({ object_path: intent.path, shared: false, kind: "task" })
-    expect((await bob.client.from("proof_photos").select("object_path").eq("object_path", intent.path)).data).toEqual([])
-    expect((await alice.client.from("proof_photos").select("object_path").eq("object_path", intent.path)).data).toEqual([])
+    expect(proof).toMatchObject({ object_path: intent.path, shared: true, kind: "task" })
+    expect((await bob.client.from("proof_photos").select("object_path").eq("object_path", intent.path)).data).toEqual([{ object_path: intent.path }])
+    expect((await alice.client.from("proof_photos").select("object_path").eq("object_path", intent.path)).data).toEqual([{ object_path: intent.path }])
 
     const { data: events } = await bob.client
       .from("activity_events")
       .select("payload")
       .eq("event_key", `task_completed:${nutrition.id}`)
-    expect(events).toEqual([{ payload: { slot_id: "nutrition", xp: 15, day: 1 } }])
+    expect(events).toEqual([{ payload: { slot_id: "nutrition", xp: 15, day: 1, photo: true, shared: true } }])
 
     const workout = slot(await tasksOf(dave), "workout")
     expect((await complete(dave, workout.id, { intent_id: intent.intent_id, shared: false })).error?.message).toBe("invalid_proof")
@@ -150,7 +150,7 @@ describe("nutrition note-or-photo evidence (T05)", () => {
     expect((await complete(bob, nutrition.id, {})).error?.message).toBe("invalid_fields")
     expect((await complete(bob, nutrition.id, { note: "Meal log", intent_id: randomUUID(), shared: false })).error?.message).toBe("invalid_fields")
     expect((await complete(bob, nutrition.id, { intent_id: randomUUID(), shared: false })).error?.message).toBe("invalid_proof")
-    expect((await complete(bob, nutrition.id, { intent_id: randomUUID(), shared: true })).error?.message).toBe("invalid_fields")
+    expect((await complete(bob, nutrition.id, { intent_id: randomUUID(), shared: true })).error?.message).toBe("invalid_proof")
 
     const done = await complete(bob, nutrition.id, { note: "Prepared lunch" })
     expect(done.error).toBeNull()

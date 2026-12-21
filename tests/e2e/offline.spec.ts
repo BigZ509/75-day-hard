@@ -8,7 +8,7 @@ import { admin } from "./support/admin"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
-test("nutrition keeps note evidence and can submit a private meal photo", async ({ page }, info) => {
+test("nutrition keeps note evidence and can submit a shared meal photo with per-photo opt-out", async ({ page }, info) => {
   test.setTimeout(180_000)
   const email = testEmail("t05-nutrition")
   await signInThroughUi(page, email, "T05 Tester")
@@ -20,8 +20,11 @@ test("nutrition keeps note evidence and can submit a private meal photo", async 
   await expect(nutrition.getByLabel("What you ate")).toBeVisible()
 
   await nutrition.getByRole("button", { name: "Use a photo instead" }).click()
-  await expect(nutrition.getByText("This photo stays private to you.")).toBeVisible()
-  await expect(nutrition.getByRole("checkbox", { name: /Share with squad/ })).toHaveCount(0)
+  const sharePhoto = nutrition.getByRole("checkbox", { name: "Share with squad" })
+  await expect(sharePhoto).toBeChecked()
+  await expect(nutrition.getByText("Your squad can see this photo.")).toBeVisible()
+  await sharePhoto.uncheck()
+  await expect(nutrition.getByText("Only you can see this photo.")).toBeVisible()
   await nutrition.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/workout-with-exif.jpg")
   await expect(nutrition.getByRole("img", { name: "Your photo, ready to send" })).toBeVisible()
   const retainPhoto = nutrition.getByRole("checkbox", { name: "Keep photo on this device for offline retry" })
@@ -33,6 +36,7 @@ test("nutrition keeps note evidence and can submit a private meal photo", async 
   await page.getByRole("button", { name: /^Nutrition/ }).click()
   const restoredNutrition = page.getByRole("dialog", { name: "Nutrition" })
   await expect(restoredNutrition.getByRole("img", { name: "Your photo, ready to send" })).toBeVisible()
+  await expect(restoredNutrition.getByRole("checkbox", { name: "Share with squad" })).not.toBeChecked()
   await expect(restoredNutrition.getByRole("checkbox", { name: "Keep photo on this device for offline retry" })).toBeChecked()
 
   await expectPhoneRules(page)
@@ -129,7 +133,7 @@ test("incomplete evidence stays a draft when the member tries to queue it offlin
   await expect(page.getByText("0/100 XP")).toBeVisible()
 })
 
-test("an opted-in nutrition photo queues offline and uploads privately after reconnect", async ({ page }) => {
+test("an opted-in nutrition photo queues offline and uploads with its sharing choice after reconnect", async ({ page }) => {
   test.setTimeout(180_000)
   const email = testEmail("t05-photo-retry")
   await signInThroughUi(page, email, "Photo Retry Tester")

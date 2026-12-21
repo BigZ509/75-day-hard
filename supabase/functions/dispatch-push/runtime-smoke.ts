@@ -17,7 +17,7 @@ export async function runRuntimeSmoke() {
   const notificationId = crypto.randomUUID()
 
   const sender = createPushSender({ publicKey: vapid.publicKey, privateKey: vapid.privateKey, subject: "mailto:smoke@example.invalid" })
-  const details = webpush.generateRequestDetails({ endpoint: "https://fcm.googleapis.com/fcm/send/t06-smoke", keys }, buildPushPayload(notificationId), { TTL: 60 })
+  const details = webpush.generateRequestDetails({ endpoint: "https://fcm.googleapis.com/fcm/send/t06-smoke", keys }, buildPushPayload(notificationId, "A squad member completed a task."), { TTL: 60 })
   const request = {
     vapidAuthorization: String(details.headers.Authorization || "").startsWith("vapid t="),
     contentEncoding: details.headers["Content-Encoding"],
