@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import sampleChallenge from "@/docs/product/config/sample-challenge.json"
 import { processProofImage } from "@/lib/proof/process"
 
-import { admin, psql, signedInUser, type TestUser } from "./supabase"
+import { admin, localDatabaseContainer, psql, signedInUser, type TestUser } from "./supabase"
 
 /**
  * M2 stage B: closing days (D-027). The real clock is never moved: private.close_due_days(p_now, p_only) is called
@@ -139,7 +139,7 @@ describe("a completion in flight at midnight (review 06 R1)", () => {
   /** A second, independent database session: resolves with its output, or rejects with its error (e.g. a deadlock). */
   const session = (sql: string) =>
     new Promise<string>((resolve, reject) =>
-      execFile("docker", ["exec", "supabase_db_locked75", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql],
+      execFile("docker", ["exec", localDatabaseContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql],
         (error, stdout, stderr) => (error ? reject(new Error(stderr || error.message)) : resolve(stdout))))
 
   it("finishes first and is counted, instead of deadlocking with the closure", async () => {

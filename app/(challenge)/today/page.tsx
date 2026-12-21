@@ -77,13 +77,13 @@ export default async function TodayPage() {
           </CardContent>
         </Card>
       ) : (
-        <ActiveDay today={today} startDate={ctx.challenge.startDate} />
+        <ActiveDay today={today} startDate={ctx.challenge.startDate} userId={ctx.userId} />
       )}
     </div>
   )
 }
 
-function ActiveDay({ today, startDate }: { today: NonNullable<Awaited<ReturnType<typeof getTodayData>>>; startDate: string }) {
+function ActiveDay({ today, startDate, userId }: { today: NonNullable<Awaited<ReturnType<typeof getTodayData>>>; startDate: string; userId: string }) {
   const completed = today.tasks.filter((t) => t.done).length
   const milestones = todayMilestones(toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, today.checkedInDays, startDate), today.day)
   return (
@@ -104,7 +104,7 @@ function ActiveDay({ today, startDate }: { today: NonNullable<Awaited<ReturnType
       ) : null}
 
       {/* Unfinished tasks come before charts and status (DESIGN_SYSTEM.md, Today layout). */}
-      <TodayTasks tasks={today.tasks} />
+      <TodayTasks tasks={today.tasks} userId={userId} />
 
       {today.friends.length > 0 ? <FriendStatus friends={today.friends.map((f) => ({ name: f.name, completed: f.completed }))} total={today.friends[0].total} /> : null}
 

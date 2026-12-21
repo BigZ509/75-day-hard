@@ -5,6 +5,7 @@ import { closeDaysFor, finishChallengeFor } from "./support/admin"
 import { signInThroughUi, testEmail } from "./support/auth"
 import { seedReadyChallenge } from "./support/seed"
 import { expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 
 /**
  * The milestone's user journey with two real accounts (plan criterion 1), grown stage by stage:
@@ -12,7 +13,10 @@ import { expectPhoneRules } from "./support/phone-rules"
  */
 test.use({ storageState: { cookies: [], origins: [] } })
 
-const SHOTS = "docs/screenshots/m1"
+const SHOTS = screenshotPath("docs/screenshots/m1")
+// These server actions cross Supabase and revalidate the route; the full viewport matrix can take longer than the
+// default 5s assertion timeout under load even when the action succeeds.
+const SERVER_ACTION_TIMEOUT = 15_000
 /** Screens new in Milestone 2 go to their own folder (plan stage F). */
 const M2_SCREENS = new Set(["photo-proof-drawer", "friends-day-closed", "rankings-week", "rankings-final", "journey-checkin", "journey-checkin-unlocked", "journey", "journey-perfect-day", "friends-live", "journey-recap"])
 
@@ -23,8 +27,7 @@ async function personPage(browser: Browser, info: TestInfo) {
 
 async function check(page: Page, info: TestInfo, name: string) {
   await expectPhoneRules(page)
-  const directory = process.env.LOCKED75_SCREENSHOT_DIR ?? (M2_SCREENS.has(name) ? "docs/screenshots/m2" : SHOTS)
-  await page.screenshot({ path: `${directory}/${name}-${info.project.name}.png` })
+  await page.screenshot({ path: `${M2_SCREENS.has(name) ? screenshotPath("docs/screenshots/m2") : SHOTS}/${name}-${info.project.name}.png` })
 }
 
 test("Alice and Bob set up a challenge together, then Bob completes tasks and both see the progress", async ({ page: alice, browser }, info) => {
@@ -127,7 +130,7 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
   await expect(alice.getByRole("link", { name: /^Friends, \d+ unread$/ })).toBeVisible()
   await check(alice, info, "friends-live")
   await alice.getByRole("button", { name: /^Mark \d+ read$/ }).click()
-  await expect(alice.getByRole("link", { name: "Friends", exact: true })).toBeVisible() // no unread count any more
+  await expect(alice.getByRole("link", { name: "Friends", exact: true })).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT }) // no unread count any more
   await expect(alice.getByText("New", { exact: true })).toHaveCount(0)
   await expect(bob.getByText("15/100 XP")).toBeVisible()
   await expect(bob.getByText("Today: 2/8 completed")).toBeVisible()
@@ -242,7 +245,7 @@ test("Alice and Bob set up a challenge together, then Bob completes tasks and bo
     const drawer = bob.getByRole("dialog", { name: slot })
     await fill(drawer)
     await drawer.getByRole("button", { name: "Mark done" }).click()
-    await expect(drawer).toBeHidden()
+    await expect(drawer).toBeHidden({ timeout: SERVER_ACTION_TIMEOUT })
   }
   await expect(bob.getByText("100/100 XP")).toBeVisible()
 
