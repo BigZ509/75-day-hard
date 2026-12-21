@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 
-import { psql } from "../supabase"
+import { localDatabaseContainer, psql } from "../supabase"
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -38,7 +38,7 @@ export function sessionsWaitingOn(text: string): number {
 export async function openHeldTransaction(statements: string, ready: () => boolean, readyMs = 2000) {
   const child = spawn(
     "docker",
-    ["exec", "-i", "supabase_db_locked75", "psql", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
+    ["exec", "-i", localDatabaseContainer(), "psql", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
     { stdio: ["pipe", "ignore", "pipe"] },
   )
   let exited = false
