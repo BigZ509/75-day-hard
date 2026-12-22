@@ -16,6 +16,8 @@ const SIGNED_IN = "playwright/.auth/member.json"
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
+  // The local Supabase DB serves all 8 viewport/theme projects. More workers exceed its per-request statement timeout.
+  workers: 1,
   forbidOnly: true,
   retries: 0,
   reporter: [["list"]],
