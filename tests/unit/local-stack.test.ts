@@ -32,6 +32,13 @@ describe("local Supabase status parsing", () => {
     ])).toBe("supabase-locked75-t06-worktree-locked75-tests-database-647b2a811365")
   })
 
+  it("uses the named CLI stack without falling back to the shared database", () => {
+    expect(resolveLocalDatabaseContainer("locked75oneshot", [
+      "supabase_db_locked75",
+      "supabase_db_locked75oneshot",
+    ])).toBe("supabase_db_locked75oneshot")
+  })
+
   it("fails closed when no database container matches the selected stack", () => {
     expect(() => resolveLocalDatabaseContainer("locked75-tests", ["supabase_db_locked75"])).toThrow(
       "Could not identify the local database container for stack locked75-tests.",

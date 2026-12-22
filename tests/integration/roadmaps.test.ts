@@ -502,3 +502,53 @@ describe("no scoring (AC8)", () => {
     expect(scoringCounts()).toEqual(before)
   })
 })
+
+describe("select_roadmap_starter", () => {
+  const starter = { ...SAMPLE, name: "Starter for concurrent selection" }
+  const select = (client: SupabaseClient, doc = starter, start = "2030-03-04", zone = NY) =>
+    client.rpc("select_roadmap_starter", { p_doc: doc, p_start: start, p_time_zone: zone })
+
+  it("reuses one owner-only copy across concurrent sessions and preserves an edited copy on retry", async () => {
+    const second = await freshSession(owner)
+    const previous = (await createOwned(owner, "Previous Today roadmap")).roadmapId
+    await rpc(owner, "set_today_roadmap", { p_id: previous })
+
+    const results = await Promise.all([select(owner.client), select(second)])
+    results.forEach((result) => expect(result.error).toBeNull())
+    const id = results[0].data as string
+    expect(id).toEqual(expect.any(String))
+    expect(results[1].data).toBe(id)
+
+    const { data: active } = await owner.client.from("roadmaps").select("id, start_date, show_on_today").eq("name", starter.name)
+    expect(active).toEqual([{ id, start_date: "2030-03-04", show_on_today: true }])
+    expect((await owner.client.from("roadmaps").select("id").eq("show_on_today", true)).data).toEqual([{ id }])
+    expect((await outsider.client.from("roadmaps").select("id").eq("id", id)).data).toEqual([])
+
+    const before = await fullRows(id)
+    const task = before.tasks![0]
+    expect((await owner.client.from("roadmap_tasks").update({ done: true, notes: "My progress" }).eq("id", task.id)).error).toBeNull()
+    const edited = await fullRows(id)
+    expect((await select(second, starter, "2030-03-11")).data).toBe(id)
+    expect(await fullRows(id)).toEqual(edited)
+
+    const outsiderCopy = await select(outsider.client)
+    expect(outsiderCopy.error).toBeNull()
+    expect(outsiderCopy.data).not.toBe(id)
+    expect((await owner.client.from("roadmaps").select("id").eq("id", outsiderCopy.data)).data).toEqual([])
+  })
+
+  it("preserves the current pin and discards partial rows when a starter is invalid", async () => {
+    const current = (await createOwned(coMember, "Current Today roadmap")).roadmapId
+    await rpc(coMember, "set_today_roadmap", { p_id: current })
+    const invalid = {
+      ...starter,
+      name: "Invalid starter",
+      milestones: [...starter.milestones, { title: "", notes: null, start_offset: 7, tasks: [] }],
+    }
+
+    expect((await select(coMember.client, invalid)).error?.message).toBe("invalid_fields")
+    expect((await coMember.client.from("roadmaps").select("id").eq("name", invalid.name)).data).toEqual([])
+    expect((await coMember.client.from("roadmaps").select("id").eq("show_on_today", true)).data).toEqual([{ id: current }])
+    expect((await select(anonClient())).error).not.toBeNull()
+  })
+})

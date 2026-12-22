@@ -6,13 +6,15 @@ import { ThemeToggle } from "@/components/domain/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MilestoneList } from "@/components/ui/milestone-list"
-import { requireChallengeContext } from "@/features/challenge/require"
+import { getChallengeSummary } from "@/features/challenge/queries"
+import { requireChallengeSession } from "@/features/challenge/require"
 import { getJourneyData } from "@/features/journey/queries"
+import { getCurrentSquadMembership } from "@/features/squads/queries"
 import { toCheckInMilestones } from "@/lib/adapters/trophy"
+import { todayInZone } from "@/lib/challenge/day"
 import { MILESTONE_DAYS, MILESTONE_LABELS } from "@/lib/challenge/slots"
 import type { CalendarDay } from "@/lib/journey/calendar"
 import { cn } from "@/lib/utils"
-import { createClient } from "@/lib/supabase/server"
 
 const STATUS_TEXT: Record<CalendarDay["status"], string> = {
   perfect: "perfect day",
@@ -24,8 +26,11 @@ const STATUS_TEXT: Record<CalendarDay["status"], string> = {
 
 /** Your 75 days (kit T09, M2 stage D1): closed days by result, streaks, and the milestone check-ins. Your data only. */
 export default async function JourneyPage() {
-  const ctx = await requireChallengeContext("/journey")
-  const journey = ctx.challenge ? await getJourneyData(await createClient(), ctx) : null
+  const { supabase, user } = await requireChallengeSession("/journey")
+  const squad = await getCurrentSquadMembership(supabase, user.id)
+  const challenge = squad ? await getChallengeSummary(supabase, squad.id) : null
+  const today = challenge ? todayInZone(challenge.timezone) : null
+  const journey = challenge ? await getJourneyData(supabase, { challenge, today, userId: user.id }) : null
 
   return (
     <div className="space-y-6">
@@ -34,7 +39,7 @@ export default async function JourneyPage() {
         <ThemeToggle />
       </header>
 
-      {!journey || !ctx.challenge ? (
+      {!journey || !challenge ? (
         <Card>
           <CardHeader>
             <CardTitle>
@@ -103,7 +108,7 @@ export default async function JourneyPage() {
                 <CardDescription>Open today only. Missing one is allowed.</CardDescription>
               </CardHeader>
               <CardContent>
-                <CheckInForm challengeId={ctx.challenge.id} day={journey.day} label={MILESTONE_LABELS[journey.day] ?? "Check-in"} />
+                <CheckInForm challengeId={challenge.id} day={journey.day} label={MILESTONE_LABELS[journey.day] ?? "Check-in"} />
               </CardContent>
             </Card>
           ) : null}
@@ -142,7 +147,7 @@ export default async function JourneyPage() {
             <h2 id="milestones-heading" className="text-lg font-semibold">
               Check-ins
             </h2>
-            <MilestoneList milestones={toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, journey.checkedInDays, ctx.challenge.startDate)} />
+            <MilestoneList milestones={toCheckInMilestones(MILESTONE_DAYS, MILESTONE_LABELS, journey.checkedInDays, challenge.startDate)} />
           </section>
 
           {journey.checkIns.length > 0 ? (

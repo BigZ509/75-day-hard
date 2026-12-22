@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 
 import { createClient } from "@supabase/supabase-js"
 
-import { localStack } from "../../support/local-stack"
+import { localDatabaseContainer, localStack } from "../../support/local-stack"
 
 const stack = localStack()
 
@@ -24,7 +24,7 @@ export function closeDaysFor(email: string, daysAfterStart = 1, time = "00:00:01
     join public.group_members m on m.group_id = c.group_id
     join auth.users u on u.id = m.user_id
     where u.email = '${email.replace(/'/g, "''")}'`
-  const out = execFileSync("docker", ["exec", "supabase_db_locked75", "psql", "-U", "postgres", "-d", "postgres", "-Atc", sql], { encoding: "utf8" })
+  const out = execFileSync("docker", ["exec", localDatabaseContainer(), "psql", "-U", "postgres", "-d", "postgres", "-Atc", sql], { encoding: "utf8" })
   return Number(out.trim())
 }
 
@@ -42,5 +42,5 @@ export function finishChallengeFor(email: string): void {
     update public.commitments set approved_at = approved_at - interval '80 days' where challenge_id = ${challenge};
     select private.close_due_days(${at(77, "01:00:00")}, ${challenge});
     select private.close_due_days(${at(78, "02:00:00")}, ${challenge});`
-  execFileSync("docker", ["exec", "supabase_db_locked75", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql], { encoding: "utf8" })
+  execFileSync("docker", ["exec", localDatabaseContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql], { encoding: "utf8" })
 }

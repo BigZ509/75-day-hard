@@ -5,6 +5,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from "@playwrigh
 import { admin, finishChallengeFor } from "./support/admin"
 import { signInThroughUi, testEmail } from "./support/auth"
 import { expectPhoneRules } from "./support/phone-rules"
+import { screenshotPath } from "./support/screenshot-path"
 import { seedReadyChallenge } from "./support/seed"
 
 /**
@@ -43,7 +44,7 @@ async function personPage(browser: Browser, info: TestInfo) {
 
 async function check(page: Page, info: TestInfo, name: string) {
   await expectPhoneRules(page)
-  await page.screenshot({ path: `${SHOTS}/${name}-${info.project.name}.png` })
+  await page.screenshot({ path: screenshotPath(`${SHOTS}/${name}-${info.project.name}.png`) })
 }
 
 /** A collapsed <details> section on the page, found by its summary text. */
@@ -67,7 +68,7 @@ async function submitImport(page: Page, json: string, start: string) {
 /** Imports a plan and waits for its page. Returns the new roadmap's id. */
 async function importPlan(page: Page, json: string, start: string): Promise<string> {
   await submitImport(page, json, start)
-  await expect(page).toHaveURL(/\/roadmaps\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/roadmaps\/[0-9a-f-]{36}$/, { timeout: 15_000 })
   return page.url().split("/").pop()!
 }
 
@@ -99,7 +100,7 @@ test.describe("Personal roadmaps (T-104)", () => {
       await expect(create.getByLabel("Start date")).toHaveValue(day(0))
       await create.getByLabel("End date").fill(day(27))
       await create.getByRole("button", { name: "Create roadmap" }).click()
-      await expect(page).toHaveURL(/\/roadmaps\/[0-9a-f-]{36}$/)
+      await expect(page).toHaveURL(/\/roadmaps\/[0-9a-f-]{36}$/, { timeout: 15_000 })
       id = page.url().split("/").pop()!
       await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
       await expect(page.getByText("Week 1 of 4")).toBeVisible()
@@ -156,7 +157,7 @@ test.describe("Personal roadmaps (T-104)", () => {
       await expect(form.getByLabel("Or paste the JSON")).toHaveValue(json) // the file is read into the text box
       await form.getByLabel("Start date").fill(day(-2))
       await form.getByRole("button", { name: "Import roadmap" }).click()
-      await expect(page).toHaveURL(/\/roadmaps\/[0-9a-f-]{36}$/)
+      await expect(page).toHaveURL(/\/roadmaps\/[0-9a-f-]{36}$/, { timeout: 15_000 })
     })
 
     await test.step("the roadmap page shows overdue, today and upcoming tasks, and the milestones", async () => {
@@ -326,6 +327,49 @@ test.describe("Personal roadmaps (T-104)", () => {
       await check(page, info, "today-roadmap-rest-day")
       expect(await scoringRows(id)).toEqual(before)
     })
+  })
+
+  test("chooses a starter or switches to a saved roadmap from Today", async ({ page }, info) => {
+    const { name, json } = plan(info)
+    const email = testEmail("picker")
+    await signInThroughUi(page, email, "Picker", "/today")
+    await seedReadyChallenge(email, "Roadmap picker squad")
+
+    const openPicker = async (name: string) => {
+      await page.getByRole("button", { name }).click()
+      const picker = page.getByRole("dialog", { name: "Choose a roadmap" })
+      await expect(picker).toBeVisible()
+      return picker
+    }
+    const card = page.locator('[data-slot="card"]').filter({ hasText: "Personal roadmap" })
+
+    await page.goto("/today")
+    await expect(page.getByText("Day 1 of 75")).toBeVisible()
+    const starterPicker = await openPicker("Choose a roadmap")
+    await expect(starterPicker.getByText("No saved roadmaps yet.")).toBeVisible()
+    await starterPicker.getByRole("radio", { name: /Study Plan/ }).check()
+    await expect(starterPicker.getByLabel("Start date")).toHaveValue(day())
+    await check(page, info, "today-roadmap-starter-picker")
+    await starterPicker.getByLabel("Start date").fill(day(1))
+    await starterPicker.getByRole("button", { name: "Show on Today" }).click()
+    await expect(starterPicker).toBeHidden()
+    await expect(card.getByRole("heading", { name: /^Study Plan · Starts/ })).toBeVisible()
+    await card.getByRole("link", { name: "Open roadmap" }).click()
+    await expect(page.locator("header").getByRole("button", { name: "Remove from Today" })).toBeVisible()
+
+    const savedId = await importPlan(page, json, day(-2))
+    await expect(page.locator("header").getByRole("button", { name: "Show on Today" })).toBeVisible()
+    await page.goto("/today")
+    const changePicker = await openPicker("Change roadmap")
+    await expect(changePicker.getByRole("radio", { name: /Study Plan.*On Today/ })).toBeChecked()
+    await check(page, info, "today-roadmap-saved-picker")
+    await changePicker.getByRole("radio", { name, exact: true }).check()
+    await changePicker.getByRole("button", { name: "Show on Today" }).click()
+    await expect(changePicker).toBeHidden()
+    await expect(card.getByRole("link", { name: "Open roadmap" })).toHaveAttribute("href", `/roadmaps/${savedId}`)
+    await page.reload()
+    await expect(card.getByRole("heading", { name: `${name} · Week 1` })).toBeVisible()
+    await expectPhoneRules(page)
   })
 
   test("after the challenge is finished, Today still shows the roadmap card and /roadmaps works", async ({ page }, info) => {

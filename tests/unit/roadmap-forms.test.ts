@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { parseMilestoneFields, parseRoadmapDetails, parseTaskFields } from "@/lib/roadmaps/forms"
+import { parseMilestoneFields, parseRoadmapDetails, parseRoadmapStarter, parseTaskFields } from "@/lib/roadmaps/forms"
 
 const details = { name: " Learn to cook ", description: "", start_date: "2030-03-01", end_date: "2030-03-28", time_zone: "UTC" }
 
@@ -26,8 +26,9 @@ describe("parseRoadmapDetails", () => {
     expect(parseRoadmapDetails({ ...details, end_date: "2032-03-01" }).ok).toBe(false) // more than 730 days
   })
 
-  it("accepts only time zones from the list", () => {
+  it("accepts valid IANA time zones and rejects unknown ones", () => {
     expect(parseRoadmapDetails({ ...details, time_zone: "Europe/London" }).ok).toBe(true)
+    expect(parseRoadmapDetails({ ...details, time_zone: "Asia/Tokyo" }).ok).toBe(true)
     expect(parseRoadmapDetails({ ...details, time_zone: "Mars/Olympus" }).ok).toBe(false)
   })
 })
@@ -62,5 +63,41 @@ describe("parseTaskFields", () => {
     expect(parseTaskFields({ title: "T", estimated_minutes: "0" }).ok).toBe(false)
     expect(parseTaskFields({ title: "T", estimated_minutes: "1441" }).ok).toBe(false)
     expect(parseTaskFields({ title: "T", estimated_minutes: "30", due_date: "2030-03-02" })).toMatchObject({ ok: true, value: { estimated_minutes: 30, due_date: "2030-03-02" } })
+  })
+})
+
+describe("parseRoadmapStarter", () => {
+  const fields = { starter: "study-plan", start_date: "2030-03-04", time_zone: "Asia/Tokyo" }
+
+  it("normalizes the fixed study plan and keeps the chosen local schedule", () => {
+    expect(parseRoadmapStarter({ ...fields, json: '{"title":"Client supplied"}' })).toMatchObject({
+      ok: true,
+      value: {
+        start_date: "2030-03-04",
+        time_zone: "Asia/Tokyo",
+        doc: {
+          name: "Study Plan",
+          duration_days: 14,
+          milestones: [
+            { start_offset: 0, tasks: [{ day_offset: 0 }, { day_offset: 2 }] },
+            { start_offset: 7, tasks: [{ day_offset: 7 }, { day_offset: 12 }] },
+          ],
+        },
+      },
+    })
+  })
+
+  it("uses a different fixed plan for the personal project starter", () => {
+    expect(parseRoadmapStarter({ ...fields, starter: "personal-project" })).toMatchObject({
+      ok: true,
+      value: { doc: { name: "Personal Project", duration_days: 14 } },
+    })
+  })
+
+  it("rejects unknown choices and invalid schedules", () => {
+    expect(parseRoadmapStarter({ ...fields, starter: "constructor" }).ok).toBe(false)
+    expect(parseRoadmapStarter({ ...fields, start_date: "2030-02-30" }).ok).toBe(false)
+    expect(parseRoadmapStarter({ ...fields, time_zone: "Mars/Olympus" }).ok).toBe(false)
+    expect(parseRoadmapStarter({ ...fields, time_zone: "+05:30" }).ok).toBe(false)
   })
 })

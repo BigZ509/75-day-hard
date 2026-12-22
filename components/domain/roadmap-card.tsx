@@ -14,7 +14,7 @@ function shortDate(key: DateKey): string {
  * The personal roadmap pinned to Today. It sits below the challenge checklist and is private and non-scoring, so it
  * says nothing about XP or streaks.
  */
-export function RoadmapCard({ roadmap }: { roadmap: TodayRoadmap }) {
+export function RoadmapCard({ roadmap, picker }: { roadmap: TodayRoadmap; picker?: React.ReactNode }) {
   const where =
     roadmap.phase === "before" ? `Starts ${shortDate(roadmap.start)}` : roadmap.phase === "finished" ? "Finished" : `Week ${roadmap.week}`
   const href = `/roadmaps/${roadmap.id}`
@@ -76,6 +76,7 @@ export function RoadmapCard({ roadmap }: { roadmap: TodayRoadmap }) {
             </Button>
           ) : null}
         </div>
+        {picker}
       </CardContent>
     </Card>
   )

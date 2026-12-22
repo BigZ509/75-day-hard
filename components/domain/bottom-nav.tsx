@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useState } from "react"
 import { CalendarDays, CircleUser, House, Trophy, Users } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -20,6 +21,9 @@ const TABS = [
  */
 export function BottomNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname()
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null)
+  const pendingHref = pending && pending.from === pathname && pending.href !== pathname ? pending.href : null
+
   return (
     <nav
       aria-label="Main"
@@ -29,15 +33,22 @@ export function BottomNav({ unread = 0 }: { unread?: number }) {
       <ul className="mx-auto flex max-w-md">
         {TABS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href
+          const isPending = pendingHref === href
           return (
             <li key={href} className="flex-1">
               <Link
                 href={href}
+                prefetch={href === "/today" ? undefined : true}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0 || event.defaultPrevented) return
+                  setPending(href === pathname ? null : { href, from: pathname })
+                }}
                 aria-current={active ? "page" : undefined}
                 aria-label={href === "/friends" && unread > 0 ? `${label}, ${unread} unread` : undefined}
                 className={cn(
-                  "focus-visible:ring-ring flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-                  active ? "text-foreground" : "text-muted-foreground"
+                  "focus-visible:ring-ring flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-[color,opacity,transform] duration-100 active:scale-[0.97] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+                  active || isPending ? "text-foreground" : "text-muted-foreground",
+                  isPending && "animate-pulse opacity-80"
                 )}
               >
                 <span className="relative">

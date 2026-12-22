@@ -1,10 +1,11 @@
 import Link from "next/link"
-import { notFound, redirect } from "next/navigation"
+import { notFound } from "next/navigation"
 
 import { ProgressBar } from "@/components/domain/progress-bar"
 import { ConfirmAction, RoadmapDetailsForm, RoadmapForm } from "@/components/domain/roadmap-forms"
 import { RoadmapMoveToToday, RoadmapTaskCheck } from "@/components/domain/roadmap-task-check"
 import { AddMilestone, AddRoadmapTask, MilestoneEditor, RoadmapTaskEditor } from "@/components/domain/roadmap-task-editor"
+import { requireChallengeSession } from "@/features/challenge/require"
 import { deleteRoadmap, setRoadmapArchived, setTodayRoadmap, updateRoadmap } from "@/features/roadmaps/actions"
 import { getRoadmap, roadmapToday, type RoadmapMilestone, type RoadmapTask } from "@/features/roadmaps/queries"
 import { formatShortDate } from "@/lib/adapters/trophy"
@@ -13,7 +14,6 @@ import { isHttpLink } from "@/lib/roadmaps/import"
 import { roadmapProgress } from "@/lib/roadmaps/progress"
 import { isRestDay, overdueTasks, phase, tasksDueOn, upcomingTasks } from "@/lib/roadmaps/schedule"
 import { currentWeek, weekCount } from "@/lib/roadmaps/weeks"
-import { createClient } from "@/lib/supabase/server"
 
 const milestoneLabel = (m: RoadmapMilestone) => (m.week === null ? m.title : `Week ${m.week} · ${m.title}`)
 
@@ -25,9 +25,7 @@ function taskMeta(task: RoadmapTask) {
 /** One roadmap: what's due, its milestones and tasks, and its settings. Signed-in owner only (RLS hides the rest). */
 export default async function RoadmapPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = await createClient()
-  const { data } = await supabase.auth.getUser()
-  if (!data.user) redirect(`/sign-in?next=${encodeURIComponent(`/roadmaps/${id}`)}`)
+  const { supabase } = await requireChallengeSession(`/roadmaps/${id}`)
   const roadmap = await getRoadmap(supabase, id)
   if (!roadmap) notFound()
 
@@ -49,6 +47,12 @@ export default async function RoadmapPage({ params }: { params: Promise<{ id: st
           ← Roadmaps
         </Link>
         <h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{roadmap.name}</h1>
+        {!locked ? (
+          <RoadmapForm action={setTodayRoadmap} label={roadmap.show_on_today ? "Remove from Today" : "Show on Today"} variant="outline" className="space-y-2">
+            <input type="hidden" name="id" value={roadmap.id} />
+            <input type="hidden" name="show" value={String(!roadmap.show_on_today)} />
+          </RoadmapForm>
+        ) : null}
         {roadmap.description ? <p className="text-sm whitespace-pre-line wrap-anywhere">{roadmap.description}</p> : null}
         <p className="text-muted-foreground text-sm">
           {formatShortDate(start)} – {formatShortDate(end)} · {TIME_ZONES.find((z) => z.id === roadmap.time_zone)?.label ?? roadmap.time_zone} · {status}
@@ -137,12 +141,6 @@ export default async function RoadmapPage({ params }: { params: Promise<{ id: st
         <h2 id="settings-heading" className="text-lg font-semibold">
           Settings
         </h2>
-        {!locked ? (
-          <RoadmapForm action={setTodayRoadmap} label={roadmap.show_on_today ? "Remove from Today" : "Show on Today"} variant="outline">
-            <input type="hidden" name="id" value={roadmap.id} />
-            <input type="hidden" name="show" value={String(!roadmap.show_on_today)} />
-          </RoadmapForm>
-        ) : null}
         <RoadmapForm action={setRoadmapArchived} label={roadmap.archived ? "Unarchive" : "Archive"} variant="outline">
           <input type="hidden" name="id" value={roadmap.id} />
           <input type="hidden" name="archived" value={String(!roadmap.archived)} />

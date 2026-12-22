@@ -6,20 +6,22 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { LeaderboardPodium } from "@/components/ui/leaderboard-podium"
 import { LeaderboardRankings } from "@/components/ui/leaderboard-rankings"
-import { requireChallengeContext } from "@/features/challenge/require"
+import { getChallengeSummary } from "@/features/challenge/queries"
+import { requireChallengeSession } from "@/features/challenge/require"
 import { getWeekStandings, parseWeek, podiumRows } from "@/features/rankings/queries"
-import { createClient } from "@/lib/supabase/server"
+import { getCurrentSquadMembership } from "@/features/squads/queries"
 
 /**
  * Weekly standings (kit T08, M2 stage C): weekly XP, then perfect days; ties share a rank. Provisional until every day
  * of the week is final. Totals only: what anyone did stays in the feed's terms. No consequences yet (Milestone 3).
  */
 export default async function RankingsPage({ searchParams }: { searchParams: Promise<{ week?: string | string[] }> }) {
-  const ctx = await requireChallengeContext("/rankings")
-  const requested = parseWeek((await searchParams).week)
-  const supabase = await createClient()
-  const data = ctx.challenge
-    ? ((await getWeekStandings(supabase, ctx.challenge.id, requested)) ?? (requested ? await getWeekStandings(supabase, ctx.challenge.id, null) : null))
+  const [{ supabase, user }, params] = await Promise.all([requireChallengeSession("/rankings"), searchParams])
+  const requested = parseWeek(params.week)
+  const squad = await getCurrentSquadMembership(supabase, user.id)
+  const challenge = squad ? await getChallengeSummary(supabase, squad.id) : null
+  const data = challenge
+    ? ((await getWeekStandings(supabase, challenge.id, requested)) ?? (requested ? await getWeekStandings(supabase, challenge.id, null) : null))
     : null
 
   const podium = data?.status === "final" ? podiumRows(data.standings) : null
@@ -90,10 +92,10 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
                 Weekly XP
               </h3>
               <LeaderboardRankings
-                currentUserId={ctx.userId}
+                currentUserId={user.id}
                 rankings={data.standings.map((s) => ({
                   userId: s.userId,
-                  userName: s.userId === ctx.userId ? `${s.name} (you)` : s.name,
+                  userName: s.userId === user.id ? `${s.name} (you)` : s.name,
                   rank: s.rank,
                   value: s.xp,
                   byline: `${s.perfectDays} perfect ${s.perfectDays === 1 ? "day" : "days"}`,

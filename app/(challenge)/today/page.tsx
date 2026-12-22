@@ -4,6 +4,7 @@ import Link from "next/link"
 import { ChallengeProgress } from "@/components/domain/challenge-progress"
 import { FriendStatus } from "@/components/domain/friend-status"
 import { RoadmapCard } from "@/components/domain/roadmap-card"
+import { RoadmapPicker } from "@/components/domain/roadmap-picker"
 import { SetupChecklist, setupSteps } from "@/components/domain/setup-checklist"
 import { ThemeToggle } from "@/components/domain/theme-toggle"
 import { TodayTasks } from "@/components/domain/today-tasks"
@@ -11,27 +12,35 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { MilestoneCard } from "@/components/ui/milestone-card"
 import { StreakBadge } from "@/components/ui/streak-badge"
-import { requireChallengeContext } from "@/features/challenge/require"
+import { getChallengeContext } from "@/features/challenge/queries"
+import { requireChallengeSession } from "@/features/challenge/require"
+import { getRoadmapChoices, roadmapToday } from "@/features/roadmaps/queries"
 import { getTodayRoadmap } from "@/features/roadmaps/today"
 import { getTodayData } from "@/features/today/queries"
 import { toCheckInMilestones, todayMilestones } from "@/lib/adapters/trophy"
 import { dateKeyToLocalDate } from "@/lib/challenge/day"
 import { MILESTONE_DAYS, MILESTONE_LABELS } from "@/lib/challenge/slots"
-import { createClient } from "@/lib/supabase/server"
+import { DEFAULT_TIME_ZONE } from "@/lib/challenge/timezones"
 
 const DAILY_MAX_XP = 100
 
 export default async function TodayPage() {
-  const ctx = await requireChallengeContext("/today")
-  const setupDone = setupSteps(ctx).every((step) => step.done)
-  const supabase = await createClient()
-  // The personal roadmap doesn't depend on challenge setup, so it loads alongside the challenge day. It's optional:
-  // if it fails to load, Today still shows the challenge (the primary workflow) and simply omits the card.
-  const roadmapLoad = getTodayRoadmap(supabase).catch((error: unknown) => {
+  const { supabase, user } = await requireChallengeSession("/today")
+  // The personal roadmap doesn't depend on challenge setup, so it loads alongside challenge context. It's optional:
+  // if it fails to load, Today still shows the challenge (the primary workflow) and omits the card or saved list.
+  const roadmapLoad = getTodayRoadmap(supabase, user.id).catch((error: unknown) => {
     console.error(error)
     return null
   })
-  const [today, roadmap] = await Promise.all([setupDone ? getTodayData(supabase, ctx) : null, roadmapLoad])
+  const choicesLoad = getRoadmapChoices(supabase, user.id).catch((error: unknown) => {
+    console.error(error)
+    return []
+  })
+  const [ctx, roadmap, choices] = await Promise.all([getChallengeContext(supabase, user.id), roadmapLoad, choicesLoad])
+  const setupDone = setupSteps(ctx).every((step) => step.done)
+  const today = setupDone ? await getTodayData(supabase, ctx) : null
+  const defaultTimeZone = ctx.challenge?.timezone ?? DEFAULT_TIME_ZONE
+  const defaultStartDate = roadmapToday(defaultTimeZone)
 
   return (
     <div className="space-y-6">
@@ -89,7 +98,37 @@ export default async function TodayPage() {
         <ActiveDay today={today} startDate={ctx.challenge.startDate} userId={ctx.userId} />
       )}
 
-      {roadmap && <RoadmapCard roadmap={roadmap} />}
+      {roadmap ? (
+        <RoadmapCard
+          roadmap={roadmap}
+          picker={
+            <RoadmapPicker
+              triggerLabel="Change roadmap"
+              choices={choices}
+              defaultStartDate={defaultStartDate}
+              defaultTimeZone={defaultTimeZone}
+            />
+          }
+        />
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardDescription>Personal roadmap</CardDescription>
+            <CardTitle>
+              <h2>Add a roadmap to Today</h2>
+            </CardTitle>
+            <CardDescription>Optional, private, and non-scoring. Keep one personal plan alongside your challenge.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RoadmapPicker
+              triggerLabel="Choose a roadmap"
+              choices={choices}
+              defaultStartDate={defaultStartDate}
+              defaultTimeZone={defaultTimeZone}
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

@@ -9,11 +9,12 @@ const SCREENSHOT_DIR = screenshotPath("docs/screenshots/m1")
 
 
 for (const route of ROUTES) {
-  test(`${route} fits the phone, has 44px targets and the right theme`, async ({ page }, testInfo) => {
+  test(`${route} fits the phone, has 44px targets and the right theme`, async ({ page, baseURL }, testInfo) => {
     // Every request must stay on our own server: no third-party avatars, fonts or trackers (privacy).
+    const origin = `${new URL(baseURL ?? "http://127.0.0.1:3100").origin}/`
     const outside: string[] = []
     page.on("request", (request) => {
-      if (!request.url().startsWith("http://127.0.0.1:3100/") && !request.url().startsWith("data:")) outside.push(request.url())
+      if (!request.url().startsWith(origin) && !request.url().startsWith("data:")) outside.push(request.url())
     })
     await page.goto(route)
     await page.waitForLoadState("networkidle")

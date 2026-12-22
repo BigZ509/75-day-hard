@@ -1,9 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import type { ChallengeContext } from "@/features/challenge/queries"
-import { challengeDay } from "@/lib/challenge/day"
+import type { ChallengeSummary } from "@/features/challenge/queries"
+import { challengeDay, type DateKey } from "@/lib/challenge/day"
 import { MILESTONE_DAYS } from "@/lib/challenge/slots"
 import { buildCalendar, currentStreakOf, longestStreak, type CalendarDay } from "@/lib/journey/calendar"
+
+export interface JourneyContext {
+  userId: string
+  challenge: ChallengeSummary | null
+  today: DateKey | null
+  myApproved?: unknown
+}
 
 export interface SavedCheckIn {
   day: number
@@ -41,7 +48,7 @@ export interface JourneyData {
 }
 
 /** The member's own Journey, read as them (RLS: own results and check-ins only). A failed read throws. */
-export async function getJourneyData(supabase: SupabaseClient, ctx: ChallengeContext): Promise<JourneyData | null> {
+export async function getJourneyData(supabase: SupabaseClient, ctx: JourneyContext): Promise<JourneyData | null> {
   if (!ctx.challenge || !ctx.today) return null
   const info = challengeDay(ctx.challenge.startDate, ctx.today, 75)
   const day = info.status === "not-started" ? 0 : info.status === "finished" ? 76 : info.day!
@@ -53,7 +60,9 @@ export async function getJourneyData(supabase: SupabaseClient, ctx: ChallengeCon
       .eq("challenge_id", ctx.challenge.id)
       .eq("user_id", ctx.userId)
       .order("day_index"),
-    supabase.from("point_ledger").select("amount").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
+    day > 75
+      ? supabase.from("point_ledger").select("amount").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId)
+      : Promise.resolve({ data: null, error: null }),
   ])
   for (const r of [results, checkins, ledger]) if (r.error) throw new Error(`Journey: ${r.error.message}`)
   const closed = (results.data ?? []).map((r) => ({ day: r.day_index as number, perfect: Boolean(r.perfect) }))
@@ -67,6 +76,24 @@ export async function getJourneyData(supabase: SupabaseClient, ctx: ChallengeCon
     photoUrl: c.photo_path ? `/api/photo?path=${encodeURIComponent(c.photo_path as string)}` : null,
   }))
   const checkedInDays = checkIns.map((c) => c.day)
+
+  let canCheckInToday = false
+  if (MILESTONE_DAYS.includes(day) && !checkedInDays.includes(day)) {
+    if (ctx.myApproved !== undefined) {
+      canCheckInToday = Boolean(ctx.myApproved)
+    } else {
+      const { data: approved, error: approvedError } = await supabase
+        .from("commitments")
+        .select("id")
+        .eq("challenge_id", ctx.challenge.id)
+        .eq("user_id", ctx.userId)
+        .eq("status", "approved")
+        .limit(1)
+        .maybeSingle()
+      if (approvedError) throw new Error(`Journey: ${approvedError.message}`)
+      canCheckInToday = Boolean(approved)
+    }
+  }
 
   // Current streak: consecutive perfect closed days ending at the latest closed day (today isn't closed yet).
   const streak = currentStreakOf((results.data ?? []).map((r) => ({ day: r.day_index as number, perfect: Boolean(r.perfect), final: r.status === "final" })))
@@ -90,6 +117,6 @@ export async function getJourneyData(supabase: SupabaseClient, ctx: ChallengeCon
             final: closed.some((r) => r.day === 75) && (results.data ?? []).every((r) => r.status === "final"),
           }
         : null,
-    canCheckInToday: MILESTONE_DAYS.includes(day) && Boolean(ctx.myApproved) && !checkedInDays.includes(day),
+    canCheckInToday,
   }
 }

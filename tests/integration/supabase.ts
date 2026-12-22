@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
-import { localStack, resolveLocalDatabaseContainer } from "../support/local-stack"
+import { localStack, localDatabaseContainer } from "../support/local-stack"
 
 // The secret key bypasses RLS: used here only to create synthetic users and set up states a client can't reach.
 const stack = localStack()
@@ -16,10 +16,7 @@ export const admin = createClient(stack.url, stack.secretKey, noSession)
  * Runs SQL as the database owner inside the current local stack's database container, one result row per line. For
  * facts the API can't show, such as table privileges, and for integration fixtures that need direct database access.
  */
-export function localDatabaseContainer(): string {
-  const names = execFileSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8" }).split("\n").filter(Boolean)
-  return resolveLocalDatabaseContainer(process.env.SUPABASE_STACK, names)
-}
+export { localDatabaseContainer }
 
 export function psql(query: string): string[] {
   const container = localDatabaseContainer()
