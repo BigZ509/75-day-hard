@@ -31,5 +31,5 @@ export async function seedReadyChallenge(email: string, squadName = "Test squad"
   await call("propose_commitments", { p_challenge_id: challengeId, p_preset: "student", p_targets: presetTargets("student") })
   const { data: pending } = await user.from("commitments").select("id").eq("challenge_id", challengeId).eq("status", "proposed").single()
   await call("approve_commitments", { p_commitment_id: pending!.id })
-  return { groupId, challengeId }
+  return { groupId, challengeId, userId: verified.data.user!.id }
 }

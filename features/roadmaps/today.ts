@@ -15,14 +15,14 @@ export interface TodayRoadmap extends TodayCardSummary {
  * RLS already limits rows to the owner; the user_id filter is a second guard so another user's roadmap can never
  * reach this card.
  */
-export async function getTodayRoadmap(supabase: SupabaseClient): Promise<TodayRoadmap | null> {
-  const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return null
+export async function getTodayRoadmap(supabase: SupabaseClient, userId?: string): Promise<TodayRoadmap | null> {
+  const ownerId = userId ?? (await supabase.auth.getUser()).data.user?.id
+  if (!ownerId) return null
 
   const { data: roadmap, error } = await supabase
     .from("roadmaps")
     .select("id, name, start_date, end_date, time_zone")
-    .eq("user_id", auth.user.id)
+    .eq("user_id", ownerId)
     .eq("show_on_today", true)
     .eq("archived", false)
     .maybeSingle()
@@ -33,7 +33,7 @@ export async function getTodayRoadmap(supabase: SupabaseClient): Promise<TodayRo
     .from("roadmap_milestones")
     .select("id, week, title")
     .eq("roadmap_id", roadmap.id)
-    .eq("user_id", auth.user.id)
+    .eq("user_id", ownerId)
     .order("position")
   if (milestonesError) throw new Error(`Roadmap: ${milestonesError.message}`)
 
@@ -44,7 +44,7 @@ export async function getTodayRoadmap(supabase: SupabaseClient): Promise<TodayRo
       .from("roadmap_tasks")
       .select("id, milestone_id, title, due_date, done, optional, estimated_minutes")
       .in("milestone_id", milestoneIds)
-      .eq("user_id", auth.user.id)
+      .eq("user_id", ownerId)
       .order("position")
     if (tasksError) throw new Error(`Roadmap: ${tasksError.message}`)
     // Milestone order first, then position within a milestone (sort is stable), matching the roadmap page.

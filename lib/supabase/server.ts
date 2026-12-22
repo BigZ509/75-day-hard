@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { cache } from "react"
 
 import { supabaseEnv } from "@/lib/supabase/env"
 
@@ -21,9 +22,14 @@ export async function createClient() {
   })
 }
 
-/** The signed-in user, verified by Supabase Auth (not just decoded from the cookie), or null. */
-export async function getUser() {
+/** Share the verified user and cookie-bound client within a server render. */
+export const getAuthenticatedSession = cache(async () => {
   const supabase = await createClient()
   const { data } = await supabase.auth.getUser()
-  return data.user
+  return { supabase, user: data.user }
+})
+
+export async function getUser() {
+  const { user } = await getAuthenticatedSession()
+  return user
 }

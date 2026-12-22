@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { FormState } from "@/features/roadmaps/actions"
 import { DEFAULT_TIME_ZONE, TIME_ZONES } from "@/lib/challenge/timezones"
+import { isValidIanaTimeZone } from "@/lib/roadmaps/forms"
 import { ROADMAP_LIMITS } from "@/lib/roadmaps/import"
 
 type Action = (form: FormData) => Promise<FormState>
@@ -94,6 +95,10 @@ export function TimeZoneSelect({ defaultValue }: { defaultValue?: string }) {
   const browser = React.useSyncExternalStore(subscribe, browserZone, () => null)
   const [picked, setPicked] = React.useState<string | null>(null)
   const fallback = TIME_ZONES.some((z) => z.id === browser) ? browser! : DEFAULT_TIME_ZONE
+  const options =
+    defaultValue && isValidIanaTimeZone(defaultValue) && !TIME_ZONES.some((z) => z.id === defaultValue)
+      ? [...TIME_ZONES, { id: defaultValue, label: defaultValue }]
+      : TIME_ZONES
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>Time zone</Label>
@@ -104,7 +109,7 @@ export function TimeZoneSelect({ defaultValue }: { defaultValue?: string }) {
         onChange={(event) => setPicked(event.target.value)}
         className="border-input bg-background focus-visible:ring-ring/50 h-11 w-full rounded-md border px-3 text-base focus-visible:ring-[3px] focus-visible:outline-none"
       >
-        {TIME_ZONES.map((zone) => (
+        {options.map((zone) => (
           <option key={zone.id} value={zone.id}>
             {zone.label}
           </option>

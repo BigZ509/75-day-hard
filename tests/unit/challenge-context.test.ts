@@ -10,15 +10,14 @@ type Result = { data: unknown; error: unknown }
 
 function query(result: Result) {
   const q: Record<string, unknown> = {}
-  for (const method of ["select", "eq", "neq", "in", "order"]) q[method] = () => q
+  for (const method of ["select", "eq", "neq", "in", "order", "overrideTypes"]) q[method] = () => q
   q.single = q.maybeSingle = () => Promise.resolve(result)
   q.then = (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => Promise.resolve(result).then(resolve, reject)
   return q
 }
 
 const ROWS: Record<string, unknown> = {
-  group_members: [{ group_id: "g1", user_id: "u1", role: "member", joined_at: "2026-12-01" }],
-  groups: [{ id: "g1", name: "Squad" }],
+  group_members: [{ group_id: "g1", user_id: "u1", role: "member", joined_at: "2026-12-01", groups: { id: "g1", name: "Squad" } }],
   profiles: [{ user_id: "u1", handle: "Me" }],
   challenges: { id: "c1", start_date: "2026-12-12", timezone: "America/New_York", rules_version: 1 },
   challenge_rules: { version: 1, status: "proposed", slots: [] },

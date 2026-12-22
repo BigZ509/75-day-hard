@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { cache } from "react"
 
 export interface SquadMember {
   userId: string
@@ -6,57 +7,84 @@ export interface SquadMember {
   role: "admin" | "member"
 }
 
-export interface Squad {
+export interface SquadMembership {
   id: string
   name: string
   myRole: "admin" | "member"
+}
+
+export interface Squad extends SquadMembership {
   members: SquadMember[]
 }
 
-/**
- * The signed-in user's squads with their active members, read as that user: RLS returns only squads they belong to
- * and profiles of co-members (T-002). Oldest membership first, so the first squad is the "current" one.
- */
-export async function getMySquads(supabase: SupabaseClient, userId: string): Promise<Squad[]> {
-  // A failed read is an error, never "not in a squad" (final review R1).
-  const fail = (what: string, error: { message: string } | null) => {
-    if (error) throw new Error(`Squads (${what}): ${error.message}`)
-  }
-  const { data: mine, error: mineError } = await supabase
+function fail(what: string, error: { message: string } | null) {
+  if (error) throw new Error(`Squads (${what}): ${error.message}`)
+}
+
+/** RLS limits the embedded groups and keeps the oldest active, visible membership first. */
+const getMySquadMemberships = cache(async (supabase: SupabaseClient, userId: string): Promise<SquadMembership[]> => {
+  const { data, error } = await supabase
     .from("group_members")
-    .select("group_id, role, joined_at")
+    .select("role, groups!inner(id, name)")
     .eq("user_id", userId)
     .eq("status", "active")
     .order("joined_at")
-  fail("membership", mineError)
-  if (!mine?.length) return []
+    .overrideTypes<{ role: SquadMembership["myRole"]; groups: { id: string; name: string } }[], { merge: false }>()
+  fail("membership", error)
+  return (data ?? []).map(({ role, groups }) => ({ id: groups.id, name: groups.name, myRole: role }))
+})
 
-  const groupIds = mine.map((m) => m.group_id as string)
-  const [{ data: groups, error: groupsError }, { data: members, error: membersError }] = await Promise.all([
-    supabase.from("groups").select("id, name").in("id", groupIds),
-    supabase.from("group_members").select("group_id, user_id, role, joined_at").in("group_id", groupIds).eq("status", "active").order("joined_at"),
+export async function getCurrentSquadMembership(supabase: SupabaseClient, userId: string): Promise<SquadMembership | null> {
+  const [membership] = await getMySquadMemberships(supabase, userId)
+  return membership ?? null
+}
+
+/** The signed-in user's current squad, with the roster shared by the layout and any page that needs it. */
+export const getCurrentSquad = cache(async (supabase: SupabaseClient, userId: string): Promise<Squad | null> => {
+  const membership = await getCurrentSquadMembership(supabase, userId)
+  if (!membership) return null
+
+  const members = await getSquadMembers(supabase, [membership.id])
+  return { ...membership, members: members.get(membership.id) ?? [] }
+})
+
+/** Get all squads for You. Reuse the current roster and batch the remaining roster reads. */
+export async function getMySquads(supabase: SupabaseClient, userId: string): Promise<Squad[]> {
+  const [first, ...others] = await getMySquadMemberships(supabase, userId)
+  if (!first) return []
+
+  const [current, members] = await Promise.all([
+    getCurrentSquad(supabase, userId),
+    getSquadMembers(supabase, others.map(({ id }) => id)),
   ])
-  fail("squads", groupsError)
-  fail("members", membersError)
-  const userIds = [...new Set((members ?? []).map((m) => m.user_id as string))]
-  const { data: profiles, error: profilesError } = userIds.length
-    ? await supabase.from("profiles").select("user_id, handle").in("user_id", userIds)
-    : { data: [] as { user_id: string; handle: string }[], error: null }
-  fail("profiles", profilesError)
-  const handleOf = new Map((profiles ?? []).map((p) => [p.user_id as string, p.handle as string]))
+  return [...(current ? [current] : []), ...others.map((squad) => ({ ...squad, members: members.get(squad.id) ?? [] }))]
+}
 
-  return mine.flatMap((m) => {
-    const group = groups?.find((g) => g.id === m.group_id)
-    if (!group) return []
-    return [
-      {
-        id: group.id as string,
-        name: group.name as string,
-        myRole: m.role as Squad["myRole"],
-        members: (members ?? [])
-          .filter((x) => x.group_id === group.id)
-          .map((x) => ({ userId: x.user_id as string, handle: handleOf.get(x.user_id as string) ?? "Member", role: x.role as SquadMember["role"] })),
-      },
-    ]
-  })
+/** Read active members and their handles under the existing co-member RLS policies. */
+async function getSquadMembers(supabase: SupabaseClient, groupIds: string[]) {
+  const result = new Map<string, SquadMember[]>()
+  if (groupIds.length === 0) return result
+
+  const { data: members, error: membersError } = await supabase
+    .from("group_members")
+    .select("group_id, user_id, role")
+    .in("group_id", groupIds)
+    .eq("status", "active")
+    .order("joined_at")
+  fail("members", membersError)
+  const userIds = [...new Set((members ?? []).map((member) => member.user_id as string))]
+  if (userIds.length === 0) return result
+
+  const { data: profiles, error: profilesError } = await supabase.from("profiles").select("user_id, handle").in("user_id", userIds)
+  fail("profiles", profilesError)
+  const handleOf = new Map((profiles ?? []).map((profile) => [profile.user_id as string, profile.handle as string]))
+
+  for (const member of members ?? []) {
+    const groupId = member.group_id as string
+    const userId = member.user_id as string
+    const roster = result.get(groupId) ?? []
+    roster.push({ userId, handle: handleOf.get(userId) ?? "Member", role: member.role as SquadMember["role"] })
+    result.set(groupId, roster)
+  }
+  return result
 }

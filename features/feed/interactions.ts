@@ -1,0 +1,99 @@
+export const FEED_REACTIONS = [
+  { key: "clap", emoji: "👏", label: "Clap" },
+  { key: "strong", emoji: "💪", label: "Strong" },
+  { key: "fire", emoji: "🔥", label: "Fire" },
+  { key: "heart", emoji: "❤️", label: "Heart" },
+] as const
+
+export type ReactionKey = (typeof FEED_REACTIONS)[number]["key"]
+export type ReactionCounts = Partial<Record<ReactionKey, number>>
+
+export const COMMENT_MAX_LENGTH = 500
+export const COMMENT_PAGE_SIZE = 20
+
+const REACTION_KEYS = new Set<string>(FEED_REACTIONS.map((reaction) => reaction.key))
+
+export interface FeedInteractionSummary {
+  eventId: string
+  commentCount: number
+  reactionCounts: ReactionCounts
+  viewerReaction: ReactionKey | null
+  fetchedAt?: number
+}
+
+export interface FeedComment {
+  id: string
+  body: string
+  createdAt: string
+  authorName: string
+  isMine: boolean
+  canDelete: boolean
+}
+
+export interface ReactionState {
+  reactionCounts: ReactionCounts
+  viewerReaction: ReactionKey | null
+}
+
+export function isReactionKey(value: unknown): value is ReactionKey {
+  return typeof value === "string" && REACTION_KEYS.has(value)
+}
+
+export function normalizeReactionCounts(raw: unknown): ReactionCounts {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  const counts: ReactionCounts = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (isReactionKey(key) && typeof value === "number" && Number.isFinite(value) && value > 0) {
+      counts[key] = Math.trunc(value)
+    }
+  }
+  return counts
+}
+
+export function emptyInteractionSummary(eventId: string): FeedInteractionSummary {
+  return {
+    eventId,
+    commentCount: 0,
+    reactionCounts: {},
+    viewerReaction: null,
+  }
+}
+
+export function previewReaction(state: ReactionState, next: ReactionKey | null): ReactionState {
+  const reactionCounts: ReactionCounts = { ...state.reactionCounts }
+  if (state.viewerReaction === next) {
+    return { reactionCounts, viewerReaction: state.viewerReaction }
+  }
+
+  if (state.viewerReaction !== null) {
+    const remaining = (reactionCounts[state.viewerReaction] ?? 0) - 1
+    if (remaining > 0) {
+      reactionCounts[state.viewerReaction] = remaining
+    } else {
+      delete reactionCounts[state.viewerReaction]
+    }
+  }
+
+  if (next !== null) {
+    reactionCounts[next] = (reactionCounts[next] ?? 0) + 1
+  }
+
+  return { reactionCounts, viewerReaction: next }
+}
+
+/** Match Postgres char_length() by counting Unicode code points instead of UTF-16 code units. */
+export function commentCharCount(text: string): number {
+  return Array.from(text).length
+}
+
+export function validateCommentBody(raw: string): { ok: true; body: string } | { ok: false; error: string } {
+  const body = raw.trim()
+  const length = commentCharCount(body)
+  if (length < 1) {
+    return { ok: false, error: "Write a short comment before posting." }
+  }
+  if (length > COMMENT_MAX_LENGTH) {
+    return { ok: false, error: `Keep comments to ${COMMENT_MAX_LENGTH} characters or fewer.` }
+  }
+  return { ok: true, body }
+}

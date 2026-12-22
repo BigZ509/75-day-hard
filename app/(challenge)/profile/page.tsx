@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { redirect } from "next/navigation"
 
 import { ChallengeLinks } from "@/components/domain/challenge-links"
 import { CreateSquadForm } from "@/components/domain/create-squad-form"
@@ -12,20 +11,19 @@ import { SignOutForm } from "@/components/domain/sign-out-form"
 import { PushControls } from "@/features/notifications/push-controls"
 import { getPushSettings } from "@/features/notifications/push-queries"
 import { getChallengeContext } from "@/features/challenge/queries"
+import { requireChallengeSession } from "@/features/challenge/require"
 import { getMySquads } from "@/features/squads/queries"
 import { DEFAULT_HANDLE } from "@/lib/auth/validation"
-import { createClient } from "@/lib/supabase/server"
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ joined?: string }> }) {
-  const { joined } = await searchParams
-  const supabase = await createClient()
-  const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) redirect("/sign-in?next=/profile")
-  const { data: profile } = await supabase.from("profiles").select("handle").eq("user_id", auth.user.id).single()
+  const [{ supabase, user }, { joined }] = await Promise.all([requireChallengeSession("/profile"), searchParams])
+  const [{ data: profile }, squads, pushSettings] = await Promise.all([
+    supabase.from("profiles").select("handle").eq("user_id", user.id).single(),
+    getMySquads(supabase, user.id),
+    getPushSettings(supabase),
+  ])
   const handle = profile?.handle && profile.handle !== DEFAULT_HANDLE ? profile.handle : ""
-  const squads = await getMySquads(supabase, auth.user.id)
-  const challenge = squads.length ? await getChallengeContext(supabase, auth.user.id) : null
-  const pushSettings = await getPushSettings()
+  const challenge = squads.length ? await getChallengeContext(supabase, user.id) : null
 
   return (
     <div className="space-y-6">
@@ -39,7 +37,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <CardTitle>
             <h2>Profile</h2>
           </CardTitle>
-          <CardDescription className="break-all">Signed in as {auth.user.email}</CardDescription>
+          <CardDescription className="break-all">Signed in as {user.email}</CardDescription>
         </CardHeader>
         <CardContent>
           <NameForm initial={handle} />
@@ -53,7 +51,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       ) : null}
 
       {squads.length > 0 ? (
-        squads.map((squad) => <SquadCard key={squad.id} squad={squad} myUserId={auth.user.id} />)
+        squads.map((squad) => <SquadCard key={squad.id} squad={squad} myUserId={user.id} />)
       ) : (
         <Card>
           <CardHeader>
@@ -76,7 +74,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <Link href="/roadmaps">Personal roadmaps</Link>
       </Button>
 
-      <SignOutForm userId={auth.user.id} />
+      <SignOutForm userId={user.id} />
     </div>
   )
 }

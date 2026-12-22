@@ -8,7 +8,7 @@ import { localStack } from "./tests/support/local-stack"
  */
 const widths = [320, 360, 390, 430] as const
 const schemes = ["light", "dark"] as const
-const PORT = 3100
+const PORT = process.env.LOCKED75_TEST_PORT ?? "3100"
 // The app under test talks to the LOCAL Supabase stack (npm run db:start). Only public settings are passed to it.
 const stack = localStack()
 const SIGNED_IN = "playwright/.auth/member.json"

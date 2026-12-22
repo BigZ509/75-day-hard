@@ -6,7 +6,7 @@ import { redirect } from "next/navigation"
 import { roadmapToday } from "@/features/roadmaps/queries"
 import { isDateKey } from "@/lib/challenge/day"
 import { TIME_ZONES } from "@/lib/challenge/timezones"
-import { parseMilestoneFields, parseRoadmapDetails, parseTaskFields } from "@/lib/roadmaps/forms"
+import { parseMilestoneFields, parseRoadmapDetails, parseRoadmapStarter, parseTaskFields } from "@/lib/roadmaps/forms"
 import { parseRoadmapImport } from "@/lib/roadmaps/import"
 import { weekCount } from "@/lib/roadmaps/weeks"
 import { createClient } from "@/lib/supabase/server"
@@ -73,6 +73,21 @@ export async function importRoadmap(form: FormData): Promise<FormState> {
   if (error) return fail(error)
   refresh()
   redirect(`/roadmaps/${data}`)
+}
+
+/** Creates or reuses a starter and pins it in the same database transaction. */
+export async function selectRoadmapStarter(form: FormData): Promise<FormState> {
+  const parsed = parseRoadmapStarter(fields(form))
+  if (!parsed.ok) return { error: parsed.error }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("select_roadmap_starter", {
+    p_doc: parsed.value.doc,
+    p_start: parsed.value.start_date,
+    p_time_zone: parsed.value.time_zone,
+  })
+  if (error) return fail(error)
+  refresh()
+  return {}
 }
 
 export async function updateRoadmap(form: FormData): Promise<FormState> {

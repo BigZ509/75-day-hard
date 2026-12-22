@@ -6,7 +6,8 @@
 
 import { daysBetween, isDateKey, type DateKey } from "@/lib/challenge/day"
 import { TIME_ZONES } from "@/lib/challenge/timezones"
-import { isHttpLink, ROADMAP_LIMITS as L } from "@/lib/roadmaps/import"
+import { isHttpLink, parseRoadmapImport, ROADMAP_LIMITS as L, type RoadmapImport } from "@/lib/roadmaps/import"
+import { ROADMAP_STARTERS } from "@/lib/roadmaps/starters"
 
 export type FormResult<T> = { ok: true; value: T } | { ok: false; error: string }
 type Fields = Record<string, string | undefined>
@@ -47,6 +48,16 @@ function wholeNumber(value: string, min: number, max: number): number | null | u
   return n >= min && n <= max ? n : undefined
 }
 
+export function isValidIanaTimeZone(zone: string): boolean {
+  if (!/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(zone)) return false
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function parseRoadmapDetails(f: Fields): FormResult<RoadmapDetails> {
   const name = text(f.name)
   const description = text(f.description)
@@ -59,8 +70,24 @@ export function parseRoadmapDetails(f: Fields): FormResult<RoadmapDetails> {
   if (end < start) return fail("The end date can't be before the start date.")
   // Same longest span as an import, so a hand-made roadmap can't outgrow what the app can show.
   if (daysBetween(start, end) + 1 > L.durationDaysMax) return fail(`A roadmap can run at most ${L.durationDaysMax} days.`)
-  if (!TIME_ZONES.some((z) => z.id === zone)) return fail("Choose a time zone from the list.")
+  if (!TIME_ZONES.some((z) => z.id === zone) && !isValidIanaTimeZone(zone)) return fail("Choose a valid time zone.")
   return { ok: true, value: { name, description: orNull(description), start_date: start, end_date: end, time_zone: zone } }
+}
+
+export function parseRoadmapStarter(f: Fields): FormResult<{ doc: RoadmapImport; start_date: DateKey; time_zone: string }> {
+  const starter = ROADMAP_STARTERS.find(({ id }) => id === f.starter)
+  if (!starter) return fail("Choose a starter roadmap.")
+
+  const start = text(f.start_date)
+  if (!isDateKey(start)) return fail("Choose a valid start date.")
+
+  const zone = text(f.time_zone)
+  // A phone can report an IANA zone outside the challenge setup list. The import RPC checks PostgreSQL's zone list.
+  if (!isValidIanaTimeZone(zone)) return fail("Choose a valid time zone.")
+
+  const parsed = parseRoadmapImport(JSON.stringify(starter.doc))
+  if (!parsed.ok) return fail("This starter roadmap is unavailable.")
+  return { ok: true, value: { doc: parsed.doc, start_date: start, time_zone: zone } }
 }
 
 /** `maxWeek` is the roadmap's last week (weekCount), so a milestone can't sit outside its date range. */

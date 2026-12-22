@@ -53,6 +53,25 @@ export function roadmapToday(timeZone: string, now: Date = new Date()): DateKey 
 
 const COLUMNS = "id, name, description, start_date, end_date, time_zone, show_on_today, archived"
 
+export interface RoadmapChoice {
+  id: string
+  name: string
+  show_on_today: boolean
+}
+
+/** Picker rows omit the roadmap contents. The verified session ID and owner RLS both scope the read. */
+export async function getRoadmapChoices(supabase: SupabaseClient, userId: string): Promise<RoadmapChoice[]> {
+  const { data, error } = await supabase
+    .from("roadmaps")
+    .select("id, name, show_on_today")
+    .eq("user_id", userId)
+    .eq("archived", false)
+    .order("name")
+    .order("id")
+  if (error) throw new Error(`Roadmap choices: ${error.message}`)
+  return data
+}
+
 /** Every roadmap of the user with its progress over required tasks, newest first. */
 export async function listRoadmaps(supabase: SupabaseClient) {
   const { data } = await supabase
