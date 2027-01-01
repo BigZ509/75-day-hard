@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { beforeAll, describe, expect, it } from "vitest"
 
 import sampleChallenge from "@/docs/product/config/sample-challenge.json"
+import { copyPath, makeCopies, PHOTO_SIZES } from "@/lib/proof/copies"
 import { processProofImage } from "@/lib/proof/process"
 
 import { admin, psql, signedInUser, type TestUser } from "./supabase"
@@ -196,6 +197,25 @@ describe("who can see photos (D-026)", () => {
     for (const u of [bob, alice, carol]) {
       expect((await u.client.storage.from("proof").createSignedUrl(sharedPath, 86400)).error, "sign").not.toBeNull()
       expect((await u.client.storage.from("proof").download(sharedPath)).error, "download").not.toBeNull()
+    }
+  })
+
+  it("gives no client any access to a photo's smaller copies, not even to its author (T-110)", async () => {
+    await makeCopies(admin, sharedPath, photo)
+    for (const size of PHOTO_SIZES) {
+      const copy = copyPath(sharedPath, size)
+      expect((await admin.storage.from("proof").download(copy)).error, "the copy exists").toBeNull()
+      for (const u of [bob, alice, carol]) {
+        const files = u.client.storage.from("proof")
+        expect((await files.createSignedUrl(copy, 60)).error, "sign").not.toBeNull()
+        expect((await files.download(copy)).error, "download").not.toBeNull()
+        expect((await files.list(copy.slice(0, copy.lastIndexOf("/")))).data ?? [], "list").toEqual([])
+        expect((await files.upload(copy, photo, { contentType: "image/jpeg", upsert: true })).error, "write").not.toBeNull()
+        await files.remove([copy])
+        // A copy has no record of its own, so the photo route's check can never find one either.
+        expect(await canSee(u, copy)).toBe(false)
+      }
+      expect((await admin.storage.from("proof").download(copy)).error, "still there after remove").toBeNull()
     }
   })
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { PageHeader } from "@/components/domain/page-header"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
@@ -7,11 +8,11 @@ import { Button } from "@/components/ui/button"
 export default function TodayError({ reset }: { reset: () => void }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold tracking-tight">locked75</h1>
+      <PageHeader title="locked75" />
       <Alert variant="destructive">
         <AlertDescription>Couldn&apos;t load today&apos;s progress. Your completed tasks are safe on the server.</AlertDescription>
       </Alert>
-      <Button className="h-11 w-full" onClick={reset}>
+      <Button className="w-full" onClick={reset}>
         Try again
       </Button>
     </div>

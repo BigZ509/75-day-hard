@@ -3,8 +3,9 @@ import { createClient } from "@supabase/supabase-js"
 import { supabaseEnv } from "@/lib/supabase/env"
 
 /**
- * The ONLY place the app reads the secret key (D-028). It bypasses RLS, so it is used for one thing: storing a photo
- * the proof route has already checked and stripped, and marking its upload intent as stored. Never import this from a
+ * The ONLY place the app reads the secret key (D-028). It bypasses RLS, so it is used for photos only: storing one the
+ * proof route has already checked and stripped, marking its upload intent as stored, reading one the photo route has just
+ * found visible to this viewer, and storing the smaller copies of it (lib/proof/copies.ts). Never import this from a
  * client component; tests/unit/secret-key.test.ts fails if any other app file references the key.
  */
 export function createAdminClient() {

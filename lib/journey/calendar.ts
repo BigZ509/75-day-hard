@@ -45,19 +45,3 @@ export function longestStreak(perfectDays: number[]): number {
   }
   return best
 }
-
-/**
- * The current streak from closed results: consecutive perfect days ending at the latest closed day. Provisional while
- * any of those days isn't final yet (24 hours after closing, D-027), so the app can label it (review 19 R1).
- */
-export function currentStreakOf(results: { day: number; perfect: boolean; final: boolean }[]): { length: number; provisional: boolean } {
-  const byDay = new Map(results.map((r) => [r.day, r]))
-  let day = Math.max(0, ...results.map((r) => r.day))
-  let length = 0
-  let provisional = false
-  for (let r = byDay.get(day); r?.perfect; r = byDay.get(--day)) {
-    length++
-    if (!r.final) provisional = true
-  }
-  return { length, provisional }
-}

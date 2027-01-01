@@ -1,8 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import type { ChallengeContext } from "@/features/challenge/queries"
-import { currentStreak, streakIsProvisional } from "@/lib/adapters/trophy"
+import type { ClosedDay } from "@/lib/challenge/consistency"
 import { weekOfDay, type DateKey } from "@/lib/challenge/day"
+import { minuteOfDay } from "@/lib/challenge/light"
+import { rollMembers } from "@/lib/challenge/roll"
+import { runningStreak } from "@/lib/challenge/streak"
 
 export interface TodayTask {
   id: string
@@ -14,6 +17,10 @@ export interface TodayTask {
   minutes: number | null
   locked: boolean
   done: boolean
+  /** Minute of the day it was finished, on the challenge's clock; null while it's open */
+  minute: number | null
+  /** The member's own photo proof, private or shared */
+  photo: { path: string; shared: boolean } | null
 }
 
 export interface TodayData {
@@ -27,14 +34,20 @@ export interface TodayData {
   streak: number
   /** Some day of the streak isn't final yet (today, or closed less than 24 hours ago) */
   streakProvisional: boolean
+  /** The member's own closed days, for their private consistency line (T-106) */
+  closed: ClosedDay[]
   /** Milestone days this member has checked in on (own rows only) */
   checkedInDays: number[]
-  friends: { name: string; completed: number; total: number }[]
+  /**
+   * The squad's day together: how many tasks out of how many, and when each was finished (minute of the day, in order).
+   * Null for a squad of one. No names: who did what is on Friends.
+   */
+  roll: { minutes: number[]; total: number } | null
 }
 
 /**
- * Today for the signed-in member: their tasks (created by the database on first request), XP from their own
- * ledger, and friends' progress from the squad's checklists. Everything comes from the server; nothing is computed
+ * Today for the signed-in member: their tasks (created by the database on first request) with their own photos, XP from
+ * their own ledger, and the squad's progress from its checklists. Everything comes from the server; nothing is computed
  * from what the browser says.
  */
 export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeContext): Promise<TodayData | null> {
@@ -44,11 +57,12 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
   const { data: snapshot, error } = await supabase.rpc("today_snapshot", { p_challenge_id: ctx.challenge.id })
   if (error || !snapshot) throw new Error(`today_snapshot: ${error?.message ?? "no data"}`)
   const { day, today, tasks: rows } = snapshot as { day: number; today: DateKey; tasks: Record<string, unknown>[] }
-  const base = { day, daysUntilStart: Math.max(0, 1 - day), tasks: [], xpToday: 0, xpWeek: 0, xpTotal: 0, streak: 0, streakProvisional: false, checkedInDays: [], friends: [] }
+  const base = { day, daysUntilStart: Math.max(0, 1 - day), tasks: [], xpToday: 0, xpWeek: 0, xpTotal: 0, streak: 0, streakProvisional: false, closed: [], checkedInDays: [], roll: null }
   if (day < 1) return { ...base, phase: "before" }
   if (day > 75) return { ...base, phase: "finished" }
 
-  const tasks: TodayTask[] = (rows ?? []).map((t) => ({
+  const timeZone = ctx.challenge.timezone
+  const myTasks = (rows ?? []).map((t) => ({
     id: t.id as string,
     slotId: t.slot_id as string,
     track: t.track as TodayTask["track"],
@@ -58,39 +72,44 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
     minutes: (t.minutes as number | null) ?? null,
     locked: Boolean(t.locked_reason),
     done: t.status === "completed",
+    minute: t.completed_at ? minuteOfDay(t.completed_at as string, timeZone) : null,
   }))
 
-  const [ledgerResult, daysResult, squadResult, finalResult, checkinResult] = await Promise.all([
+  const [ledgerResult, daysResult, squadResult, closedResult, checkinResult, photoResult, goalsResult] = await Promise.all([
     supabase.from("point_ledger").select("day_index, amount").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
     supabase.from("daily_tasks").select("day_date, status").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
-    supabase.from("daily_tasks").select("user_id, status").eq("challenge_id", ctx.challenge.id).eq("day_index", day),
-    supabase.from("daily_results").select("day_date").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId).eq("status", "final"),
+    supabase.from("daily_tasks").select("user_id, status, completed_at").eq("challenge_id", ctx.challenge.id).eq("day_index", day),
+    supabase.from("daily_results").select("day_date, done, perfect, status").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
     supabase.from("milestone_checkins").select("day_index").eq("challenge_id", ctx.challenge.id).eq("user_id", ctx.userId),
+    // Row security would also show a friend's shared photos; Today is about the member's own.
+    supabase.from("proof_photos").select("daily_task_id, object_path, shared").eq("user_id", ctx.userId).eq("kind", "task").in("daily_task_id", myTasks.map((t) => t.id)),
+    supabase.from("commitments").select("user_id, effective_week").eq("challenge_id", ctx.challenge.id).eq("status", "approved"),
   ])
   // A failed read must never look like zero progress (review T-102 R4): the page shows an error and a retry instead.
-  for (const result of [ledgerResult, daysResult, squadResult, finalResult, checkinResult]) if (result.error) throw new Error(`Today: ${result.error.message}`)
+  for (const result of [ledgerResult, daysResult, squadResult, closedResult, checkinResult, photoResult, goalsResult]) if (result.error) throw new Error(`Today: ${result.error.message}`)
   const ledger = ledgerResult.data ?? []
   const myDays = daysResult.data ?? []
   const squadToday = squadResult.data ?? []
+  const closedDays = closedResult.data ?? []
   const sum = (filter: (d: number) => boolean) => ledger.filter((r) => filter(r.day_index as number)).reduce((s, r) => s + (r.amount as number), 0)
 
-  // A perfect day: all of that day's tasks done (none can be while the photo slots are locked, D-020).
-  const byDay = new Map<string, { total: number; done: number }>()
-  for (const t of myDays) {
-    const entry = byDay.get(t.day_date as string) ?? { total: 0, done: 0 }
-    entry.total += 1
-    if (t.status === "completed") entry.done += 1
-    byDay.set(t.day_date as string, entry)
-  }
-  const perfectDays = [...byDay.entries()].filter(([, d]) => d.total > 0 && d.done === d.total).map(([date]) => date as DateKey).sort()
+  const streak = runningStreak({
+    tasks: myDays.map((t) => ({ date: t.day_date as DateKey, done: t.status === "completed" })),
+    finalDays: closedDays.filter((r) => r.status === "final").map((r) => r.day_date as DateKey),
+    today,
+  })
 
-  const counts = new Map<string, number>()
-  for (const t of squadToday) if (t.status === "completed") counts.set(t.user_id as string, (counts.get(t.user_id as string) ?? 0) + 1)
-  const friends = ctx.squad.members
-    .filter((m) => m.userId !== ctx.userId)
-    .map((m) => ({ name: m.handle, completed: counts.get(m.userId) ?? 0, total: ctx.rules?.slots.length ?? 8 }))
+  const photoOf = new Map((photoResult.data ?? []).map((p) => [p.daily_task_id as string, { path: p.object_path as string, shared: Boolean(p.shared) }]))
+  const tasks: TodayTask[] = myTasks.map((t) => ({ ...t, photo: photoOf.get(t.id) ?? null }))
 
   const week = weekOfDay(day)
+  const goals = (goalsResult.data ?? []).map((c) => ({ userId: c.user_id as string, effectiveWeek: c.effective_week as number | null }))
+  const counted = new Set(rollMembers(ctx.squad.members.map((m) => m.userId), goals, week))
+  const minutes = squadToday
+    .filter((t) => t.status === "completed" && t.completed_at && counted.has(t.user_id as string))
+    .map((t) => minuteOfDay(t.completed_at as string, timeZone))
+    .sort((a, b) => a - b)
+
   return {
     ...base,
     phase: "active",
@@ -98,9 +117,10 @@ export async function getTodayData(supabase: SupabaseClient, ctx: ChallengeConte
     xpToday: sum((d) => d === day),
     xpWeek: sum((d) => weekOfDay(d) === week),
     xpTotal: sum(() => true),
-    streak: currentStreak(perfectDays, today),
-    streakProvisional: streakIsProvisional(perfectDays, today, (finalResult.data ?? []).map((r) => r.day_date as DateKey)),
+    streak: streak.length,
+    streakProvisional: streak.provisional,
+    closed: closedDays.map((r) => ({ perfect: Boolean(r.perfect), done: r.done as number })),
     checkedInDays: (checkinResult.data ?? []).map((c) => c.day_index as number),
-    friends,
+    roll: counted.size > 1 ? { minutes, total: counted.size * 8 } : null,
   }
 }

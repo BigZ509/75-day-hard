@@ -278,7 +278,7 @@ test.describe("Personal roadmaps (T-104)", () => {
       before = await scoringRows(id)
     })
 
-    const card = page.locator('[data-slot="card"]').filter({ hasText: "Personal roadmap" })
+    const card = page.locator('section[aria-labelledby="roadmap-card"]').filter({ hasText: "Personal roadmap" })
 
     await test.step("Today shows the card last, with the name, the week and today's task", async () => {
       await page.goto("/today")
@@ -286,6 +286,7 @@ test.describe("Personal roadmaps (T-104)", () => {
       await expect(card).toBeVisible()
       await expect(card.getByRole("heading", { name: `${name} · Week 1`, level: 2 })).toBeVisible()
       await expect(card.getByText("Foundations")).toBeVisible()
+      await expect(card.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", `/roadmaps/${id}`) // the header is the link (T-105, D10)
       await expect(card.getByRole("checkbox")).toHaveCount(1)
       await expect(card.getByRole("checkbox", { name: /Complete practice set 1/ })).not.toBeChecked()
       expect(await card.evaluate((el) => el.nextElementSibling === null)).toBe(true)
@@ -305,7 +306,7 @@ test.describe("Personal roadmaps (T-104)", () => {
     })
 
     await test.step("Review overdue tasks opens the roadmap at #overdue", async () => {
-      await card.getByRole("link", { name: "Review overdue tasks (1)" }).click()
+      await card.getByRole("link", { name: "1 overdue task · Review" }).click()
       await expect(page).toHaveURL(`/roadmaps/${id}#overdue`)
       await expect(page.locator("#overdue").getByRole("checkbox", { name: /Read the course overview/ })).toBeVisible()
     })
@@ -317,12 +318,12 @@ test.describe("Personal roadmaps (T-104)", () => {
       await task.locator("summary", { hasText: "Edit task" }).click()
       await task.getByLabel("Due date", { exact: true }).fill(day(1))
       await task.getByRole("button", { name: "Save task" }).click()
-      await expect(page.locator("#today").getByText("Rest day — nothing scheduled today.")).toBeVisible()
+      await expect(page.locator("#today").getByText("Rest day. Nothing scheduled today.")).toBeVisible()
 
       await page.goto("/today")
-      await expect(card.getByText("Rest day — nothing scheduled today.")).toBeVisible()
+      await expect(card.getByText("Rest day. Nothing scheduled today.")).toBeVisible()
       await expect(card.getByRole("checkbox")).toHaveCount(0)
-      await expect(card.getByRole("link", { name: "Review overdue tasks (1)" })).toBeVisible()
+      await expect(card.getByRole("link", { name: "1 overdue task · Review" })).toBeVisible()
       await card.scrollIntoViewIfNeeded()
       await check(page, info, "today-roadmap-rest-day")
       expect(await scoringRows(id)).toEqual(before)
@@ -341,7 +342,7 @@ test.describe("Personal roadmaps (T-104)", () => {
       await expect(picker).toBeVisible()
       return picker
     }
-    const card = page.locator('[data-slot="card"]').filter({ hasText: "Personal roadmap" })
+    const card = page.locator('section[aria-labelledby="roadmap-card"]').filter({ hasText: "Personal roadmap" })
 
     await page.goto("/today")
     await expect(page.getByText("Day 1 of 75")).toBeVisible()
@@ -354,7 +355,7 @@ test.describe("Personal roadmaps (T-104)", () => {
     await starterPicker.getByRole("button", { name: "Show on Today" }).click()
     await expect(starterPicker).toBeHidden()
     await expect(card.getByRole("heading", { name: /^Study Plan · Starts/ })).toBeVisible()
-    await card.getByRole("link", { name: "Open roadmap" }).click()
+    await card.getByRole("link", { name: /Study Plan/ }).click() // the header is the link (T-105, D10)
     await expect(page.locator("header").getByRole("button", { name: "Remove from Today" })).toBeVisible()
 
     const savedId = await importPlan(page, json, day(-2))
@@ -366,7 +367,7 @@ test.describe("Personal roadmaps (T-104)", () => {
     await changePicker.getByRole("radio", { name, exact: true }).check()
     await changePicker.getByRole("button", { name: "Show on Today" }).click()
     await expect(changePicker).toBeHidden()
-    await expect(card.getByRole("link", { name: "Open roadmap" })).toHaveAttribute("href", `/roadmaps/${savedId}`)
+    await expect(card.getByRole("link", { name: new RegExp(name) })).toHaveAttribute("href", `/roadmaps/${savedId}`)
     await page.reload()
     await expect(card.getByRole("heading", { name: `${name} · Week 1` })).toBeVisible()
     await expectPhoneRules(page)
@@ -385,7 +386,7 @@ test.describe("Personal roadmaps (T-104)", () => {
 
     await page.goto("/today")
     await expect(page.getByRole("heading", { name: "Challenge complete" })).toBeVisible()
-    const card = page.locator('[data-slot="card"]').filter({ hasText: "Personal roadmap" })
+    const card = page.locator('section[aria-labelledby="roadmap-card"]').filter({ hasText: "Personal roadmap" })
     await expect(card.getByRole("heading", { name: `${name} · Week 1`, level: 2 })).toBeVisible()
     await expect(card.getByRole("checkbox", { name: /Complete practice set 1/ })).toBeVisible()
 

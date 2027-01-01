@@ -29,7 +29,6 @@ export function NameForm({ next, initial = "", submitLabel = "Save name" }: { ne
           required
           aria-invalid={Boolean(state.error)}
           aria-describedby="handle-help"
-          className="h-11 text-base"
         />
         <p id="handle-help" className="text-muted-foreground text-sm">
           Only your squad sees this.
@@ -41,11 +40,11 @@ export function NameForm({ next, initial = "", submitLabel = "Save name" }: { ne
         </Alert>
       ) : null}
       {state.saved ? (
-        <p role="status" className="text-muted-foreground text-sm">
+        <p role="status" className="text-sm font-medium">
           Saved.
         </p>
       ) : null}
-      <Button type="submit" className="h-11 w-full" disabled={pending}>
+      <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Saving…" : submitLabel}
       </Button>
     </form>

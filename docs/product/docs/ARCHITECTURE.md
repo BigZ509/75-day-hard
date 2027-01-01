@@ -24,6 +24,14 @@ Cron -> close due days / reconcile / finalize weeks / dispatch pending jobs
 4. In one DB transaction, lock relevant task, create submission, set provisional credit, append unique ledger effect, insert one activity event and outbox event. No success until transaction committed. Repeated finalize returns existing result. Incomplete uploads award nothing; scheduled cleanup removes orphaned objects after grace period.
 5. Dispute/review is transactional, authorized and audited; reverse/reinstate ledger as necessary, update derived day and standings, emit corrections. Private body/milestone evidence never appears in feed by default. Users can choose crop/redact sensitive screenshots before uploading.
 
+## Task photo delivery
+
+The proof route strips metadata and saves a private JPEG. After responding it prepares two copies for task photos. The small copy is a square up to 320 px across. Tall screenshots use the top edge to keep the step count visible. The medium copy fits within 1080 × 1440 px. A failed copy does not invalidate an accepted submission. Check-in photos have no copies.
+
+Clients request the original path through `/api/photo` with an optional `size=small` or `size=medium`. The route rejects direct copy paths and checks the viewer's session and row-level access to the original before any storage read or 304 response. A missing or inaccessible row returns 404. A database lookup error returns 503. Originals, check-ins and errors use `private, no-store`. Copies use `private, no-cache` with an ETag and vary by cookie. This permits local storage but requires authorization again before reuse. Unsharing prevents subsequent access by peers. It cannot erase a copy someone already saved.
+
+The author changes visibility through `set_photo_sharing`. The feed, wall and recap use current sharing state. The original event and its reactions stay attached to the task. A visibility change has no scoring effect. Squad avatar artwork uses a separate permission check and never goes in the public asset directory.
+
 ## Offline and PWA
 Dexie/IndexedDB stores minimal per-user pending drafts (including images with consent), queue UUID, task ID, local capture timestamp advisory, status and retry count. Scope per authenticated user, clear on logout or user removal with warning for unsent drafts; do not cache signed proof URLs or sensitive group data in service worker. Resume upload when app reopens/online; do not promise background sync on iOS. Storage can be evicted, so explicitly label saved locally and provide export/retry guidance if needed. App shell caching only initially; test installed and browser behavior. No offline XP, no notifications before server accepts.
 

@@ -4,12 +4,13 @@ import { Check } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
+import { InlineError } from "@/components/domain/inline-error"
 import { Button } from "@/components/ui/button"
 import { moveRoadmapTaskToToday, setRoadmapTaskDone } from "@/features/roadmaps/actions"
 import { cn } from "@/lib/utils"
 
 /**
- * A roadmap task's done checkbox (a transparent native checkbox covering a 44px row). The tick shows at once; if the save fails it
+ * A roadmap task's done checkbox (a transparent native checkbox covering a 48px row). The tick shows at once; if the save fails it
  * flips back and says so. Ticking earns no XP: roadmaps never touch scoring. `disabled` (an archived roadmap) keeps the
  * row and its state readable but can't be changed; the database refuses the change anyway.
  */
@@ -31,12 +32,12 @@ export function RoadmapTaskCheck({ id, title, done, meta, disabled = false }: { 
 
   return (
     <div>
-      {/* Same pattern as the photo-sharing toggle in today-tasks.tsx: the real checkbox covers the whole row
-          (a 44px tap target, per DESIGN_SYSTEM.md) but is transparent; the box below is only its picture. */}
+      {/* The real checkbox covers the whole row (at least a 44px target) but is transparent; the box below is only its
+          picture. The row reaches 8px past the text column on both sides, so the box lines up with the text above it. */}
       <label
         className={cn(
-          "has-focus-visible:ring-ring relative flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-1.5 has-focus-visible:ring-2",
-          disabled ? "cursor-default" : "hover:bg-muted/50 cursor-pointer"
+          "has-focus-visible:ring-ring relative -mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 has-focus-visible:ring-[3px]",
+          disabled ? "cursor-default" : "active:bg-accent cursor-pointer"
         )}
       >
         <input
@@ -44,18 +45,18 @@ export function RoadmapTaskCheck({ id, title, done, meta, disabled = false }: { 
           checked={shown}
           disabled={disabled}
           onChange={(event) => toggle(event.target.checked)}
-          className="absolute inset-0 size-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-default"
+          className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-default"
         />
         <span
           aria-hidden="true"
           className={cn(
-            "flex size-5 shrink-0 items-center justify-center rounded border-2",
-            shown ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground",
+            "flex size-6 shrink-0 items-center justify-center rounded-md border-2",
+            shown ? "border-primary bg-primary text-primary-foreground" : "border-input",
             // Only the box fades (the task text keeps full contrast), so a locked checkbox doesn't look tappable.
             disabled && "border-dashed opacity-50"
           )}
         >
-          {shown ? <Check className="size-3.5" strokeWidth={3} /> : null}
+          {shown ? <Check className="size-4" strokeWidth={3} /> : null}
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn("block wrap-anywhere", shown && "text-muted-foreground line-through")}>{title}</span>
@@ -63,9 +64,7 @@ export function RoadmapTaskCheck({ id, title, done, meta, disabled = false }: { 
         </span>
       </label>
       {error ? (
-        <p role="alert" className="text-destructive px-2 text-sm">
-          {error}
-        </p>
+        <InlineError className="pb-2">{error}</InlineError>
       ) : null}
     </div>
   )
@@ -83,14 +82,12 @@ export function RoadmapMoveToToday({ id }: { id: string }) {
       if (!result.error) router.refresh()
     })
   return (
-    <div className="px-2">
-      <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={move}>
+    <div>
+      <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={move}>
         {pending ? "Moving…" : "Move to today"}
       </Button>
       {error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
+        <InlineError className="pt-2">{error}</InlineError>
       ) : null}
     </div>
   )

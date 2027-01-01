@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 
 type Action = (previous: { error?: string }, form: FormData) => Promise<{ error?: string }>
 
-/** A one-button form for a server action, with hidden fields and a readable error. */
+/** A one-button form for a server action, with hidden fields and a readable error. The label may hold a long name, so it wraps. */
 export function ActionForm({
   action,
   fields,
@@ -32,7 +32,7 @@ export function ActionForm({
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" variant={variant} className="h-11 w-full" disabled={pending}>
+      <Button type="submit" variant={variant} className="h-auto min-h-12 w-full py-2.5 whitespace-normal wrap-anywhere" disabled={pending}>
         {pending ? pendingLabel : label}
       </Button>
     </form>

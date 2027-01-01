@@ -22,7 +22,7 @@ function fail(what: string, error: { message: string } | null) {
 }
 
 /** RLS limits the embedded groups and keeps the oldest active, visible membership first. */
-const getMySquadMemberships = cache(async (supabase: SupabaseClient, userId: string): Promise<SquadMembership[]> => {
+export const getMySquadMemberships = cache(async (supabase: SupabaseClient, userId: string): Promise<SquadMembership[]> => {
   const { data, error } = await supabase
     .from("group_members")
     .select("role, groups!inner(id, name)")

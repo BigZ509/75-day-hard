@@ -39,6 +39,9 @@ export async function requestCode(page: Page, email: string): Promise<number> {
 /** The full sign-in a person does: email, the emailed code, and (first time) a name. Ends on the page `next` names. */
 export async function signInThroughUi(page: Page, email: string, name: string, next = "/today") {
   await page.goto(`/sign-in?next=${encodeURIComponent(next)}`)
+  // Mark the per-device notification step as completed so unrelated specs keep landing straight on Today (T-112).
+  const origin = new URL(page.url()).origin
+  await page.context().addCookies([{ name: "locked75_push_step_seen", value: "1", url: origin }])
   const requestedAt = await requestCode(page, email)
   await page.getByLabel("6-digit code").fill(await latestCode(email, requestedAt))
   await page.getByRole("button", { name: "Sign in", exact: true }).click()

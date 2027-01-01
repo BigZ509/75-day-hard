@@ -1,18 +1,32 @@
+import { LoadingBlock, LoadingRows, LoadingScreen } from "@/components/domain/loading-screen"
+import { PageHeader } from "@/components/domain/page-header"
+
 export default function ProfileLoading() {
   return (
-    <div className="space-y-6" aria-busy="true">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold tracking-tight">You</h1>
-        <span className="h-11 w-11" aria-hidden="true" />
-      </header>
-      <span role="status" className="sr-only">
-        Loading profile
-      </span>
-      <div aria-hidden="true" className="space-y-6">
-        <div className="bg-muted h-36 animate-pulse rounded-xl" />
-        <div className="bg-muted h-40 animate-pulse rounded-xl" />
-        <div className="bg-muted h-32 animate-pulse rounded-xl" />
+    <LoadingScreen label="Loading profile" title={<PageHeader title="You" />}>
+      <div>
+        <div className="flex items-center gap-4">
+          <LoadingBlock className="size-24 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <LoadingBlock className="h-6 w-1/2" />
+            <LoadingBlock className="h-4 w-2/3" />
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 *:min-w-[10.5rem] *:flex-1">
+          <LoadingBlock className="h-12 rounded-full" />
+          <LoadingBlock className="h-12 rounded-full" />
+        </div>
       </div>
-    </div>
+      <div>
+        <LoadingBlock className="h-6 w-28" />
+        <LoadingBlock className="mt-2 mb-3 h-4 w-52" />
+        <LoadingRows count={3} className="gap-3.5" />
+      </div>
+      <div>
+        <LoadingBlock className="h-6 w-40" />
+        <LoadingBlock className="mt-2 mb-3 h-4 w-44" />
+        <LoadingRows count={3} />
+      </div>
+    </LoadingScreen>
   )
 }

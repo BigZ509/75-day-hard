@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { InlineError } from "@/components/domain/inline-error"
 import { Field, RoadmapForm, TimeZoneSelect } from "@/components/domain/roadmap-forms"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -29,8 +30,8 @@ export function RoadmapImportForm({ defaultStart }: { defaultStart: string }) {
       <div className="space-y-2">
         <Label htmlFor="roadmap-file">JSON file (optional)</Label>
         {/* No name: the file itself is never sent. */}
-        <Input id="roadmap-file" type="file" accept=".json,application/json" onChange={readFile} className="h-11 text-base" />
-        {fileError ? <p className="text-destructive text-sm">{fileError}</p> : null}
+        <Input id="roadmap-file" type="file" accept=".json,application/json" onChange={readFile} className="file:mr-3 file:h-full" />
+        {fileError ? <InlineError>{fileError}</InlineError> : null}
       </div>
       <div className="space-y-2">
         <Label htmlFor="roadmap-json">Or paste the JSON</Label>
@@ -42,7 +43,7 @@ export function RoadmapImportForm({ defaultStart }: { defaultStart: string }) {
           value={json}
           onChange={(event) => setJson(event.target.value)}
           spellCheck={false}
-          className="min-h-11 font-mono text-base"
+          className="max-h-64 font-mono"
         />
       </div>
       <Field label="Start date" name="start_date" type="date" required defaultValue={defaultStart} />

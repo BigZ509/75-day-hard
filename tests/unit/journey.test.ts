@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { buildCalendar, currentStreakOf, longestStreak } from "@/lib/journey/calendar"
+import { buildCalendar, longestStreak } from "@/lib/journey/calendar"
 
 describe("buildCalendar", () => {
   it("marks closed days by their result, then today, upcoming days, and passed days without a result", () => {
@@ -23,19 +23,5 @@ describe("longestStreak", () => {
     expect(longestStreak([5])).toBe(1)
     expect(longestStreak([1, 2, 3, 5, 6])).toBe(3)
     expect(longestStreak([9, 8, 7, 1, 1])).toBe(3) // order and duplicates don't matter
-  })
-})
-
-describe("currentStreakOf (review 19 R1)", () => {
-  const r = (day: number, perfect: boolean, final = true) => ({ day, perfect, final })
-  it("counts perfect days back from the latest closed day, provisional while any of them isn't final", () => {
-    expect(currentStreakOf([])).toEqual({ length: 0, provisional: false })
-    expect(currentStreakOf([r(1, true), r(2, true, false)])).toEqual({ length: 2, provisional: true })
-    expect(currentStreakOf([r(1, true), r(2, true)])).toEqual({ length: 2, provisional: false })
-  })
-
-  it("stops at a missed day, and ignores provisional days outside the streak", () => {
-    expect(currentStreakOf([r(1, true, false), r(2, false), r(3, true)])).toEqual({ length: 1, provisional: false })
-    expect(currentStreakOf([r(1, true), r(2, false, false)])).toEqual({ length: 0, provisional: false })
   })
 })

@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
+
+import { makeCopies } from "@/lib/proof/copies"
 
 import { InvalidImageError, MAX_UPLOAD_BYTES, processProofImage } from "@/lib/proof/process"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -47,6 +49,9 @@ export async function POST(request: Request) {
   if (stored.error) return NextResponse.json({ error: "storage_failed" }, { status: 502 })
   const marked = await admin.from("upload_intents").update({ stored_at: new Date().toISOString() }).eq("id", intentId).is("stored_at", null)
   if (marked.error) return NextResponse.json({ error: "storage_failed" }, { status: 502 })
+
+  // Once the answer is on its way, make the smaller copies of a task photo (T-110). Check-in photos never get any.
+  if (typeof taskId === "string") after(() => makeCopies(admin, path, image))
 
   return NextResponse.json({ intentId })
 }

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { JoinIcon } from "@/components/domain/icons"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,7 +45,8 @@ export function InviteLinkPanel({ squadId, squadName }: { squadId: string; squad
     <div className="space-y-3">
       <form action={action}>
         <input type="hidden" name="squadId" value={squadId} />
-        <Button type="submit" variant="outline" className="h-11 w-full" disabled={pending}>
+        <Button type="submit" variant="outline" className="w-full" disabled={pending}>
+          <JoinIcon aria-hidden="true" />
           {pending ? "Creating…" : link ? "Create another link" : "Create invite link"}
         </Button>
       </form>
@@ -56,19 +58,19 @@ export function InviteLinkPanel({ squadId, squadName }: { squadId: string; squad
       {link ? (
         <div className="space-y-2">
           <Label htmlFor="invite-link">Invite link</Label>
-          <Input id="invite-link" readOnly value={link} onFocus={(event) => event.currentTarget.select()} className="h-11 text-sm" />
+          <Input id="invite-link" readOnly value={link} onFocus={(event) => event.currentTarget.select()} />
           <p className="text-muted-foreground text-sm">Works for 7 days and up to 10 people. Anyone with it can join, so share it only with your squad.</p>
           <div className="flex gap-2">
-            <Button type="button" className="h-11 flex-1" onClick={copy}>
+            <Button type="button" className="flex-1" onClick={copy}>
               Copy
             </Button>
             {canShare ? (
-              <Button type="button" variant="outline" className="h-11 flex-1" onClick={share}>
+              <Button type="button" variant="outline" className="flex-1" onClick={share}>
                 Share
               </Button>
             ) : null}
           </div>
-          <p role="status" aria-live="polite" className="text-muted-foreground min-h-5 text-sm">
+          <p role="status" aria-live="polite" className="min-h-5 text-sm font-medium">
             {status}
           </p>
         </div>

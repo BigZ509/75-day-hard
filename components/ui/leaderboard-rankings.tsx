@@ -1,8 +1,11 @@
 // Copied from Trophy UI (https://github.com/trophyso/ui) at commit bf4d489d84833a1408fecba58b971337ef949f23,
 // apps/www/registry/trophy/ui/leaderboard-rankings.tsx. MIT License, Copyright (c) 2026 Trophy (see THIRD_PARTY_NOTICES.md).
-// LOCKED75 local patches (T01b), each marked "LOCKED75 patch" below:
+// LOCKED75 local patches (T01b, T-105), each marked "LOCKED75 patch" below:
 //   - pagination controls are 44px targets, and the previous-page button has a label
 //   - initials, the current user's byline and the falling-rank color meet WCAG AA (4.5:1) in light and dark
+//   - T-110: a falling rank is the quiet text color, not red (4.1:1 in dark); red is kept for the hand-drawn marks
+//   - T-105 (D8): optional value suffix ("XP"); the current user's row is a tint with a 3px left bar instead of a 2px
+//     border, and its avatar uses the page background so the circle stays visible
 "use client"
 
 import * as React from "react"
@@ -36,6 +39,8 @@ interface LeaderboardRankingsProps extends React.HTMLAttributes<HTMLDivElement> 
   currentUserId?: string
   showPagination?: boolean
   defaultPageSize?: 10 | 25 | 50 | 100
+  /** LOCKED75 patch: unit shown after each value, such as "XP" */
+  valueSuffix?: string
 }
 
 const crownColorMap = {
@@ -68,6 +73,7 @@ const LeaderboardRankings = React.forwardRef<
       currentUserId,
       showPagination = false,
       defaultPageSize = 10,
+      valueSuffix,
       ...props
     },
     ref
@@ -122,7 +128,8 @@ const LeaderboardRankings = React.forwardRef<
     return (
       <div
         ref={ref}
-        className={cn("bg-card w-full rounded-xl border", className)}
+        // LOCKED75 patch: overflow-hidden keeps the current user's tint and bar inside the rounded corners
+        className={cn("bg-card w-full overflow-hidden rounded-xl border", className)}
         {...props}
       >
         <div
@@ -169,8 +176,9 @@ const LeaderboardRankings = React.forwardRef<
                 }
                 className={cn(
                   "flex items-center gap-2 px-4 py-2",
+                  // LOCKED75 patch: tint and left bar (was a 2px border); 13px + 3px keeps the columns aligned
                   isCurrentUser &&
-                    "border-primary bg-muted rounded-md border-2",
+                    "border-l-primary bg-muted border-l-[3px] pl-[13px]",
                   onUserClick &&
                     "hover:bg-muted/40 cursor-pointer transition-colors"
                 )}
@@ -194,7 +202,8 @@ const LeaderboardRankings = React.forwardRef<
                     className="h-10 w-10 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="bg-muted text-foreground flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium">
+                  // LOCKED75 patch: bg-background on the current user's tinted row
+                  <div className={cn("text-foreground flex h-10 w-10 items-center justify-center rounded-full text-sm font-medium", isCurrentUser ? "bg-background" : "bg-muted")}>
                     {(ranking.userName ?? ranking.userId)
                       .charAt(0)
                       .toUpperCase()}
@@ -220,7 +229,7 @@ const LeaderboardRankings = React.forwardRef<
                         "inline-flex items-center gap-1 text-xs font-medium",
                         ranking.rankChange > 0
                           ? "text-success-600"
-                          : "text-red-700 dark:text-red-400"
+                          : "text-muted-foreground"
                       )}
                     >
                       {ranking.rankChange > 0 ? (
@@ -239,6 +248,8 @@ const LeaderboardRankings = React.forwardRef<
                   ) : null}
                   <p className="leading-none font-semibold tabular-nums">
                     {formatLeaderboardValue(ranking.value)}
+                    {/* LOCKED75 patch */}
+                    {valueSuffix ? <span className={cn("ml-1 text-xs font-medium", isCurrentUser ? "text-foreground" : "text-muted-foreground")}>{valueSuffix}</span> : null}
                   </p>
                 </div>
               </div>

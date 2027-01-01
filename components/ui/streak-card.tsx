@@ -1,9 +1,10 @@
 // Copied from Trophy UI (https://github.com/trophyso/ui) at commit bf4d489d84833a1408fecba58b971337ef949f23,
 // apps/www/registry/trophy/ui/streak-card.tsx. MIT License, Copyright (c) 2026 Trophy (see THIRD_PARTY_NOTICES.md).
-// LOCKED75 local patches (T01), each marked "LOCKED75 patch" below:
+// LOCKED75 local patches (T01, T-105), each marked "LOCKED75 patch" below:
 //   - removed unused ChevronRight import (lint)
 //   - forwards referenceDate and onDayClick to StreakCalendar (deterministic dates, real interactions only)
 //   - the action button renders only when onActionClick exists, at a 44px minimum height
+//   - T-105 (D4): the header flame is brand amber (streak, D-045), and "1 day" is singular
 "use client"
 
 import * as React from "react"
@@ -89,7 +90,8 @@ const StreakCard = React.forwardRef<HTMLDivElement, StreakCardProps>(
       >
         <header className="mb-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Flame className="text-primary h-6 w-6" aria-hidden="true" />
+            {/* LOCKED75 patch (T-110): text-foreground (was text-primary, then amber) */}
+            <Flame className="text-foreground h-6 w-6" aria-hidden="true" />
             <h3 className="text-2xl leading-none font-semibold">{title}</h3>
           </div>
           {/* LOCKED75 patch: no dead button; 44px minimum target (was size="sm", 32px) */}
@@ -108,7 +110,8 @@ const StreakCard = React.forwardRef<HTMLDivElement, StreakCardProps>(
         <p className="mb-4 text-5xl leading-none font-semibold tracking-tight">
           {currentStreak}
           <span className="text-muted-foreground ml-2 text-2xl font-medium">
-            days
+            {/* LOCKED75 patch: singular for one */}
+            {currentStreak === 1 ? "day" : "days"}
           </span>
         </p>
 
@@ -129,7 +132,8 @@ const StreakCard = React.forwardRef<HTMLDivElement, StreakCardProps>(
             <p className="text-muted-foreground text-sm">Longest Streak</p>
             <p className="text-3xl leading-tight font-semibold">
               {longestStreak}
-              <span className="ml-1 text-2xl font-medium">days</span>
+              {/* LOCKED75 patch: singular for one */}
+              <span className="ml-1 text-2xl font-medium">{longestStreak === 1 ? "day" : "days"}</span>
             </p>
           </div>
           <div className="text-right">

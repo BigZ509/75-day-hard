@@ -2,7 +2,6 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
 import { MockNotice } from "@/components/domain/mock-notice"
-import { ThemeToggle } from "@/components/domain/theme-toggle"
 import { TrophyPlayground } from "@/components/domain/trophy-playground"
 import { MOCK_NOTICE } from "@/lib/mock/today"
 
@@ -17,7 +16,6 @@ export default function PlaygroundPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Today
         </Link>
-        <ThemeToggle />
       </header>
       <h1 className="text-xl font-semibold tracking-tight">Component playground</h1>
       <MockNotice>{MOCK_NOTICE}. Real Trophy UI components (commit bf4d489) with LOCKED75 fixtures.</MockNotice>

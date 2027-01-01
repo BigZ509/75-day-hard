@@ -1,7 +1,8 @@
 // Copied from Trophy UI (https://github.com/trophyso/ui) at commit bf4d489d84833a1408fecba58b971337ef949f23,
 // apps/www/registry/trophy/ui/milestone-card.tsx. MIT License, Copyright (c) 2026 Trophy (see THIRD_PARTY_NOTICES.md).
-// LOCKED75 local patches (T01b), each marked "LOCKED75 patch" below:
+// LOCKED75 local patches (T01b, T-105), each marked "LOCKED75 patch" below:
 //   - "See all" renders only when onSeeAllClick exists (no dead button), at a 44px minimum height
+//   - T-105 (D1): "1 Badge Unlocked" in the singular; Today first shows this card at exactly one
 "use client"
 
 import * as React from "react"
@@ -62,7 +63,8 @@ const MilestoneCard = React.forwardRef<HTMLDivElement, MilestoneCardProps>(
             {unlockedCount}
           </p>
           <p className="text-muted-foreground mt-1 text-sm font-medium">
-            Badges Unlocked
+            {/* LOCKED75 patch: singular for one */}
+            {unlockedCount === 1 ? "Badge" : "Badges"} Unlocked
           </p>
         </div>
 

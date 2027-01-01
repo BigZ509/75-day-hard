@@ -15,18 +15,20 @@ describe("describeEvent", () => {
     expect(describeEvent(event("goals_approved", { effective_week: 3 }, true)).text).toBe("Your goals were approved")
   })
 
-  it("announces perfect days with the streak, and a closed day's misses by name and category only (M2 stage B)", () => {
+  it("announces perfect days with the streak (M2 stage B)", () => {
     const later = new Date("2026-12-14T00:00:00Z") // over 24 hours after the event: the day is final
     expect(describeEvent(event("perfect_day", { day: 1, streak: 1 }), later)).toEqual({ text: "Bob had a perfect day", detail: "Day 1" })
     expect(describeEvent(event("perfect_day", { day: 5, streak: 3 }, true), later)).toEqual({ text: "You had a perfect day", detail: "Day 5 · 3-day streak" })
-    const closed = {
-      ...event("day_missed", { day: 2 }),
-      missed: [
-        { name: "Dave", isMe: false, slots: ["reading", "workout"] },
-        { name: "Eve", isMe: true, slots: ["career", "hydration", "movement", "nutrition", "personal_growth", "reading", "reflection", "workout"] },
-      ],
-    }
-    expect(describeEvent(closed)).toEqual({ text: "Day 2 closed", detail: "Dave missed Reading, Workout · You missed every task" })
+  })
+
+  it("closes a day with how many had a perfect one, and only the viewer's own misses, kindly (T-113)", () => {
+    const closed = (perfect: number, mySlots: string[]) => describeEvent({ ...event("day_missed", { day: 3 }), closed: { perfect, members: 5, mySlots } })
+    expect(closed(3, [])).toEqual({ text: "Day 3 closed", detail: "3 of 5 had a perfect day" })
+    expect(closed(0, [])).toEqual({ text: "Day 3 closed" }) // nobody did, so it says nothing about it
+    expect(closed(1, ["reading"])).toEqual({ text: "Day 3 closed", detail: "1 of 5 had a perfect day", note: "You didn't get to Reading. Each day is a fresh start." })
+    expect(closed(0, ["career", "reading", "workout"]).note).toBe("You didn't get to Career / skill, Reading and Workout. Each day is a fresh start.")
+    expect(closed(0, ["career", "hydration", "movement", "nutrition", "personal_growth", "reading", "reflection", "workout"]).note).toBe("You didn't get to your tasks. Each day is a fresh start.")
+    expect(describeEvent(event("day_missed", { day: 3 }))).toEqual({ text: "Day 3 closed" }) // the live message, which has no more than the day
   })
 
   it("announces a reached milestone by its day only (check-in answers are private)", () => {

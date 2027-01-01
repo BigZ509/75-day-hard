@@ -10,8 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { proposeGoals, type FormState } from "@/features/challenge/actions"
 import type { RuleSlot } from "@/features/challenge/queries"
 import { MINUTES_MAX, MINUTES_MIN, PRESETS, presetTargets, TARGET_MAX, type Preset, type Targets } from "@/lib/challenge/presets"
-import { PHOTO_LOCKED_SLOTS } from "@/lib/challenge/slots"
-import { SLOT_LABELS } from "@/lib/challenge/slots"
+import { PHOTO_SLOTS, SLOT_LABELS } from "@/lib/challenge/slots"
 
 /**
  * Pick a preset (the kit's student or trucker examples), adjust each goal, and send them to the squad admin
@@ -31,18 +30,18 @@ export function GoalsForm({ challengeId, slots, initialPreset, initialTargets }:
   }
 
   return (
-    <form action={action} className="space-y-6" noValidate>
+    <form action={action} className="space-y-8" noValidate>
       <input type="hidden" name="challengeId" value={challengeId} />
       <input type="hidden" name="preset" value={preset} />
       <input type="hidden" name="targets" value={JSON.stringify(targets)} />
 
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">Start from</legend>
+      <fieldset>
+        <legend className="mb-3 text-xl font-bold tracking-tight">Start from</legend>
         <div className="grid grid-cols-2 gap-3">
           {PRESETS.map((option) => (
             <label
               key={option.id}
-              className="group has-[:checked]:border-primary has-[:focus-visible]:ring-ring/50 relative flex min-h-11 cursor-pointer flex-col gap-1 rounded-lg border p-3 has-[:focus-visible]:ring-[3px]"
+              className="group bg-card has-checked:border-primary has-focus-visible:ring-ring has-focus-visible:ring-offset-background relative flex cursor-pointer flex-col gap-1 rounded-2xl border-2 border-transparent p-3 has-focus-visible:ring-[3px] has-focus-visible:ring-offset-2"
             >
               {/* The real radio covers the whole card, so the touch target is the card (44px rule); the dot is drawn. */}
               <input
@@ -51,32 +50,32 @@ export function GoalsForm({ challengeId, slots, initialPreset, initialTargets }:
                 value={option.id}
                 checked={preset === option.id}
                 onChange={() => choosePreset(option.id)}
-                className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg opacity-0"
+                className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
               />
-              <span className="flex items-center gap-2 font-medium">
-                <span aria-hidden="true" className="border-primary flex size-4 items-center justify-center rounded-full border">
-                  <span className="bg-primary size-2 rounded-full opacity-0 group-has-[:checked]:opacity-100" />
+              <span className="flex items-center gap-2 font-semibold">
+                <span aria-hidden="true" className="border-input group-has-checked:border-primary flex size-5 shrink-0 items-center justify-center rounded-full border-2">
+                  <span className="bg-primary size-2.5 rounded-full opacity-0 group-has-checked:opacity-100" />
                 </span>
                 {option.label}
               </span>
-              <span className="text-muted-foreground text-sm">{option.description}</span>
+              <span className="text-muted-foreground text-sm wrap-break-word">{option.description}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
       {(["shared", "personal"] as const).map((track) => (
-        <fieldset key={track} className="space-y-4">
-          <legend className="text-muted-foreground mb-1 text-sm font-semibold tracking-wide uppercase">
-            {track === "shared" ? "Shared commitments" : "Personal growth"}
+        <fieldset key={track} className="space-y-5">
+          <legend>
+            <h2 className="text-xl font-bold tracking-tight">{track === "shared" ? "Shared commitments" : "Personal growth"}</h2>
           </legend>
           {slots
             .filter((slot) => slot.track === track)
             .map((slot) => (
               <div key={slot.id} className="space-y-2">
-                <Label htmlFor={`goal-${slot.id}`} className="flex justify-between gap-2">
+                <Label htmlFor={`goal-${slot.id}`} className="flex justify-between gap-2 text-base font-semibold">
                   <span>{SLOT_LABELS[slot.id]?.title ?? slot.id}</span>
-                  <span className="text-muted-foreground font-normal tabular-nums">{slot.xp} XP</span>
+                  <span className="text-muted-foreground text-sm font-normal tabular-nums">{slot.xp} XP</span>
                 </Label>
                 <Textarea
                   id={`goal-${slot.id}`}
@@ -84,13 +83,12 @@ export function GoalsForm({ challengeId, slots, initialPreset, initialTargets }:
                   maxLength={TARGET_MAX}
                   value={targets[slot.id]?.target ?? ""}
                   onChange={(event) => update(slot.id, { target: event.target.value })}
-                  className="min-h-11 text-base"
                 />
-                {PHOTO_LOCKED_SLOTS.has(slot.id) ? (
-                  <p className="text-muted-foreground text-sm">Needs a photo: you can complete it once photo proof arrives.</p>
+                {PHOTO_SLOTS.has(slot.id) ? (
+                  <p className="text-muted-foreground text-sm">Needs a photo.</p>
                 ) : null}
                 {track === "personal" ? (
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <Label htmlFor={`minutes-${slot.id}`} className="shrink-0 font-normal">
                       Minutes a day
                     </Label>
@@ -102,7 +100,7 @@ export function GoalsForm({ challengeId, slots, initialPreset, initialTargets }:
                       max={MINUTES_MAX}
                       value={targets[slot.id]?.minutes ?? ""}
                       onChange={(event) => update(slot.id, { minutes: event.target.value === "" ? undefined : Number(event.target.value) })}
-                      className="h-11 w-28 text-base"
+                      className="w-24"
                     />
                   </div>
                 ) : null}
@@ -116,7 +114,7 @@ export function GoalsForm({ challengeId, slots, initialPreset, initialTargets }:
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" className="h-11 w-full" disabled={pending}>
+      <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Sending…" : "Send for approval"}
       </Button>
     </form>

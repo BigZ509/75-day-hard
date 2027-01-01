@@ -1,3 +1,5 @@
+import type { FeedEvent } from "@/lib/feed/format"
+
 export const FEED_REACTIONS = [
   { key: "clap", emoji: "👏", label: "Clap" },
   { key: "strong", emoji: "💪", label: "Strong" },
@@ -10,6 +12,10 @@ export type ReactionCounts = Partial<Record<ReactionKey, number>>
 
 export const COMMENT_MAX_LENGTH = 500
 export const COMMENT_PAGE_SIZE = 20
+
+/** Events members can react to and comment on. The database enforces the same list (private.feed_interaction_event_group). */
+const REACTABLE_TYPES = new Set<FeedEvent["type"]>(["task_completed", "perfect_day", "milestone_reached"])
+export const isReactable = (event: Pick<FeedEvent, "type">): boolean => REACTABLE_TYPES.has(event.type)
 
 const REACTION_KEYS = new Set<string>(FEED_REACTIONS.map((reaction) => reaction.key))
 
@@ -26,6 +32,8 @@ export interface FeedComment {
   body: string
   createdAt: string
   authorName: string
+  /** For <Avatar>; null for the initial, and for a former member */
+  authorAvatar: string | null
   isMine: boolean
   canDelete: boolean
 }
@@ -57,6 +65,16 @@ export function emptyInteractionSummary(eventId: string): FeedInteractionSummary
     reactionCounts: {},
     viewerReaction: null,
   }
+}
+
+export type UsedReaction = (typeof FEED_REACTIONS)[number] & { count: number; mine: boolean }
+
+/** The short form shown on a photo: only the reactions someone gave, always in the same order. */
+export function usedReactions({ reactionCounts, viewerReaction }: ReactionState): UsedReaction[] {
+  return FEED_REACTIONS.flatMap((reaction) => {
+    const count = reactionCounts[reaction.key] ?? 0
+    return count > 0 ? [{ ...reaction, count, mine: reaction.key === viewerReaction }] : []
+  })
 }
 
 export function previewReaction(state: ReactionState, next: ReactionKey | null): ReactionState {

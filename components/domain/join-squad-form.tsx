@@ -16,7 +16,7 @@ export function JoinSquadForm({ token }: { token: string }) {
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" className="h-11 w-full" disabled={pending}>
+      <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Joining…" : "Join squad"}
       </Button>
     </form>

@@ -2,7 +2,6 @@ import { redirect } from "next/navigation"
 
 import { GoalsForm } from "@/components/domain/goals-form"
 import { SubpageHeader } from "@/components/domain/subpage-header"
-import { Card, CardContent } from "@/components/ui/card"
 import { requireChallengeContext } from "@/features/challenge/require"
 import { presetTargets } from "@/lib/challenge/presets"
 
@@ -19,20 +18,17 @@ export default async function GoalsPage() {
 
   return (
     <div className="space-y-6">
-      <SubpageHeader title="Your goals" />
-      <p role="status" className="text-muted-foreground">
-        {status}
-      </p>
-      <Card>
-        <CardContent>
-          <GoalsForm
-            challengeId={ctx.challenge.id}
-            slots={ctx.rules.slots}
-            initialPreset={current?.preset ?? "student"}
-            initialTargets={current?.targets ?? presetTargets("student")}
-          />
-        </CardContent>
-      </Card>
+      <SubpageHeader title="Your goals">
+        <p role="status" className="mt-2">
+          {status}
+        </p>
+      </SubpageHeader>
+      <GoalsForm
+        challengeId={ctx.challenge.id}
+        slots={ctx.rules.slots}
+        initialPreset={current?.preset ?? "student"}
+        initialTargets={current?.targets ?? presetTargets("student")}
+      />
     </div>
   )
 }
