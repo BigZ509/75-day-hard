@@ -3,6 +3,8 @@
 import Link from "next/link"
 import * as React from "react"
 
+import { ChoiceRow } from "@/components/domain/choice-row"
+import { NativeSelect } from "@/components/domain/native-select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,8 +12,6 @@ import {
   DrawerClose,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer"
@@ -145,172 +145,101 @@ export function RoadmapPicker({
     })
   }
 
+  const radio = (value: string) => ({
+    name: radioName,
+    value,
+    checked: selected === value,
+    disabled: pending,
+    onChange: () => {
+      setSelected(value)
+      setError("")
+    },
+  })
+
   return (
     <Drawer open={open} onOpenChange={handleOpenChange}>
       <DrawerTrigger asChild>
-        <Button type="button" variant={triggerVariant} className={cn("h-11 w-full", triggerClassName)}>
+        <Button type="button" variant={triggerVariant} className={cn("w-full", triggerClassName)}>
           {triggerLabel}
         </Button>
       </DrawerTrigger>
-      <DrawerContent className="max-h-[90dvh]">
-        <DrawerHeader className="py-3 text-left">
-          <DrawerTitle>Choose a roadmap</DrawerTitle>
-          <DrawerDescription>Personal and non-scoring. Only one roadmap shows on Today at a time.</DrawerDescription>
-        </DrawerHeader>
+      <DrawerContent>
+        <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-4">
+          <div className="space-y-1 pt-2">
+            <DrawerTitle>Choose a roadmap</DrawerTitle>
+            <DrawerDescription>Personal and non-scoring. Only one roadmap shows on Today at a time.</DrawerDescription>
+          </div>
+          <DrawerClose asChild>
+            <Button type="button" variant="secondary" size="sm" disabled={pending}>
+              Cancel
+            </Button>
+          </DrawerClose>
+        </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-3">
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-sm font-medium">Saved roadmaps</legend>
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
+            <fieldset>
+              <legend className="font-bold">Saved roadmaps</legend>
               {choices.length === 0 ? (
-                <p className="text-muted-foreground text-sm">No saved roadmaps yet.</p>
+                <p className="text-muted-foreground mt-1">No saved roadmaps yet.</p>
               ) : (
-                choices.map((choice) => {
-                  const value = `saved:${choice.id}`
-                  const checked = selected === value
-                  return (
-                    <label
-                      key={choice.id}
-                      className={cn(
-                        "has-focus-visible:ring-ring relative flex min-h-[46px] w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 has-focus-visible:ring-2",
-                        checked ? "border-primary" : "border-border hover:bg-muted/50"
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={radioName}
-                        value={value}
-                        checked={checked}
-                        disabled={pending}
-                        onChange={() => {
-                          setSelected(value)
-                          setError("")
-                        }}
-                        className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg opacity-0 disabled:cursor-default"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-                          checked ? "border-primary" : "border-muted-foreground"
-                        )}
-                      >
-                        {checked ? <span className="bg-primary size-2.5 rounded-full" /> : null}
-                      </span>
-                      <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
-                        {choice.name}
-                        {choice.show_on_today ? (
-                          <span className="text-muted-foreground font-normal"> (On Today)</span>
-                        ) : null}
-                      </span>
-                    </label>
-                  )
-                })
+                <div className="mt-1 divide-y">
+                  {choices.map((choice) => (
+                    <ChoiceRow key={choice.id} {...radio(`saved:${choice.id}`)}>
+                      {choice.name}
+                      {choice.show_on_today ? <span className="text-muted-foreground"> (On Today)</span> : null}
+                    </ChoiceRow>
+                  ))}
+                </div>
               )}
             </fieldset>
 
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-sm font-medium">Starter roadmaps</legend>
-              {ROADMAP_STARTERS.map((starter) => {
-                const value = `starter:${starter.id}`
-                const checked = selected === value
-                return (
-                  <label
-                    key={starter.id}
-                    className={cn(
-                      "has-focus-visible:ring-ring relative flex min-h-[46px] w-full cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 has-focus-visible:ring-2",
-                      checked ? "border-primary" : "border-border hover:bg-muted/50"
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name={radioName}
-                      value={value}
-                      checked={checked}
-                      disabled={pending}
-                      onChange={() => {
-                        setSelected(value)
-                        setError("")
-                      }}
-                      className="absolute inset-0 size-full cursor-pointer appearance-none rounded-lg opacity-0 disabled:cursor-default"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-                        checked ? "border-primary" : "border-muted-foreground"
-                      )}
-                    >
-                      {checked ? <span className="bg-primary size-2.5 rounded-full" /> : null}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium wrap-anywhere">{starter.doc.title}</span>
-                      <span className="text-muted-foreground block text-sm wrap-anywhere">{starter.doc.description}</span>
-                    </span>
-                  </label>
-                )
-              })}
+            <fieldset>
+              <legend className="font-bold">Starter roadmaps</legend>
+              <div className="mt-1 divide-y">
+                {ROADMAP_STARTERS.map((starter) => (
+                  <ChoiceRow key={starter.id} {...radio(`starter:${starter.id}`)}>
+                    {starter.doc.title}
+                    <span className="text-muted-foreground block text-sm">{starter.doc.description}</span>
+                  </ChoiceRow>
+                ))}
+              </div>
             </fieldset>
 
             {isStarter ? (
-              <div className="space-y-3 rounded-lg border p-3">
+              <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor={startDateId}>Start date</Label>
-                  <Input
-                    id={startDateId}
-                    name="start_date"
-                    type="date"
-                    required
-                    disabled={pending}
-                    value={startDate}
-                    onChange={(event) => setStartDate(event.target.value)}
-                    className="h-11 text-base"
-                  />
+                  <Input id={startDateId} name="start_date" type="date" required disabled={pending} value={startDate} onChange={(event) => setStartDate(event.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor={timeZoneId}>Time zone</Label>
-                  <select
-                    id={timeZoneId}
-                    name="time_zone"
-                    disabled={pending}
-                    value={timeZone}
-                    onChange={(event) => setTimeZone(event.target.value)}
-                    className="border-input bg-background focus-visible:ring-ring/50 h-11 w-full rounded-md border px-3 text-base focus-visible:ring-[3px] focus-visible:outline-none"
-                  >
+                  <NativeSelect id={timeZoneId} name="time_zone" disabled={pending} value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
                     {zoneOptions.map((zone) => (
                       <option key={zone.id} value={zone.id}>
                         {zone.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
             ) : null}
 
-            <Link
-              href="/roadmaps"
-              onClick={() => setOpen(false)}
-              className="text-primary inline-flex min-h-11 items-center text-sm font-medium"
-            >
+            <Link href="/roadmaps" onClick={() => setOpen(false)} className="focus-visible:ring-ring inline-flex min-h-11 items-center rounded-lg font-semibold underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-none">
               Manage roadmaps
             </Link>
           </div>
 
-          <DrawerFooter className="border-t pt-3">
+          <div className="space-y-3 border-t px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {error ? (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
-            <Button type="submit" className="h-11 w-full" disabled={pending}>
+            <Button type="submit" className="w-full" disabled={pending}>
               {pending ? "Saving…" : "Show on Today"}
             </Button>
-            <DrawerClose asChild>
-              <Button type="button" variant="ghost" className="h-11 w-full" disabled={pending}>
-                Cancel
-              </Button>
-            </DrawerClose>
-          </DrawerFooter>
+          </div>
         </form>
       </DrawerContent>
     </Drawer>

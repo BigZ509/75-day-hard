@@ -26,3 +26,11 @@ are written by their owner directly: owner RLS policies on every operation (`use
 only on content columns, and composite `(parent_id, user_id)` foreign keys so a child can only sit under its owner's
 parent. Use this only for data that is private and never affects XP, results, the feed or notifications. See
 `migrations/20261221000000_roadmaps.sql` and the named exception in `tests/integration/privileges.test.ts`.
+
+## Photos in the `proof` bucket (LOCKED75)
+The bucket is private and has no client policies: only the two photo routes read or write it, with the secret key.
+- `<photo id>.jpg` is the original (at most 2048 px, no metadata). `proof_photos` has a row for it.
+- `<photo id>.small-v1.jpg` and `<photo id>.medium-v1.jpg` are smaller copies of a **task** photo (`lib/proof/copies.ts`).
+  They have no row, can't be requested by name, and are made again on the next view if they are missing. Check-in photos
+  have none.
+- **Whoever adds photo deletion (D-033) must delete the copies too**, of every version, or a deleted photo survives as a copy.

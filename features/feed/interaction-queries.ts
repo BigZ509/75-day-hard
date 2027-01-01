@@ -5,20 +5,21 @@ import {
   normalizeReactionCounts,
   type FeedInteractionSummary,
 } from "@/features/feed/interactions"
+import { batches } from "@/lib/util/batches"
 
-/** Batch-load reaction and comment counts for visible task completion events. */
-export async function getFeedInteractionSummaries(
-  supabase: SupabaseClient,
-  eventIds: string[],
-): Promise<Map<string, FeedInteractionSummary>> {
-  const unique = [...new Set(eventIds)].slice(0, 50)
+/** Reaction and comment counts for the events on screen, in batches of 50 (the function's limit). */
+export async function getFeedInteractionSummaries(supabase: SupabaseClient, eventIds: string[]): Promise<Map<string, FeedInteractionSummary>> {
+  const maps = await Promise.all(batches([...new Set(eventIds)]).map((ids) => readSummaries(supabase, ids)))
+  return new Map(maps.flatMap((map) => [...map]))
+}
+
+async function readSummaries(supabase: SupabaseClient, eventIds: string[]): Promise<Map<string, FeedInteractionSummary>> {
   const map = new Map<string, FeedInteractionSummary>()
-  if (unique.length === 0) return map
 
   const fetchedAt = Date.now()
   try {
     const { data, error } = await supabase.rpc("get_feed_interaction_summaries", {
-      p_event_ids: unique,
+      p_event_ids: eventIds,
     })
     if (error) {
       console.error("Feed interactions:", error.message)

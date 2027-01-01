@@ -51,6 +51,9 @@ export function roadmapToday(timeZone: string, now: Date = new Date()): DateKey 
   }
 }
 
+/** Postgres: a value that isn't a UUID. A made-up address is simply "not found". */
+const INVALID_UUID = "22P02"
+
 const COLUMNS = "id, name, description, start_date, end_date, time_zone, show_on_today, archived"
 
 export interface RoadmapChoice {
@@ -74,10 +77,11 @@ export async function getRoadmapChoices(supabase: SupabaseClient, userId: string
 
 /** Every roadmap of the user with its progress over required tasks, newest first. */
 export async function listRoadmaps(supabase: SupabaseClient) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("roadmaps")
     .select(`${COLUMNS}, roadmap_milestones(roadmap_tasks(done, optional))`)
     .order("created_at", { ascending: false })
+  if (error) throw new Error(`Roadmaps: ${error.message}`) // never "No roadmaps yet" for a failed read (T-110)
   const rows = (data ?? []) as unknown as (Omit<Roadmap, "roadmap_milestones"> & { roadmap_milestones: { roadmap_tasks: { done: boolean; optional: boolean }[] }[] })[]
   return rows.map(({ roadmap_milestones, ...roadmap }) => ({
     ...roadmap,
@@ -92,7 +96,8 @@ export async function getRoadmap(supabase: SupabaseClient, id: string): Promise<
     .select(`${COLUMNS}, roadmap_milestones(id, week, title, notes, position, created_at, roadmap_tasks(id, milestone_id, title, notes, criteria, links, due_date, estimated_minutes, optional, done, position, created_at))`)
     .eq("id", id)
     .maybeSingle()
-  if (error || !data) return null // a malformed id is an error here; either way the page is "not found"
+  if (error && error.code !== INVALID_UUID) throw new Error(`Roadmap: ${error.message}`) // a failed read isn't "not found"
+  if (!data) return null
   const roadmap = data as unknown as Roadmap
   // Rows added in the app all have position 0, so the creation time breaks ties (oldest first).
   const order = (a: { position: number; created_at: string }, b: { position: number; created_at: string }) =>

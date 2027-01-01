@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type TestInfo } from "@playwright/test"
+import { expect, test, type Browser, type Locator, type TestInfo } from "@playwright/test"
 
 import { admin, sha256 } from "./support/admin"
 import { signInThroughUi, testEmail } from "./support/auth"
@@ -26,6 +26,17 @@ test("a long unbroken squad name (60 characters) fits every screen it appears on
   await expect(page.getByRole("heading", { name })).toBeVisible()
   await expectPhoneRules(page)
 })
+
+/** Visible non-decorative text of each member row (Avatar initials are aria-hidden, so screen readers never hear them). */
+const memberRows = (list: Locator) =>
+  list.getByRole("listitem").evaluateAll((rows) =>
+    rows.map((row) =>
+      Array.from(row.children)
+        .filter((el) => el.getAttribute("aria-hidden") !== "true")
+        .map((el) => el.textContent?.trim() ?? "")
+        .join(" "),
+    ),
+  )
 
 test("two real accounts join one squad by invite link; an outsider can't get in", async ({ page: alice, browser }, info) => {
   const shot = (name: string) => `${SHOTS}/${name}-${info.project.name}.png`
@@ -61,17 +72,23 @@ test("two real accounts join one squad by invite link; an outsider can't get in"
   await expectPhoneRules(bob)
   await bob.screenshot({ path: shot("join-signed-in") })
   await bob.getByRole("button", { name: "Join squad" }).click()
-  await expect(bob).toHaveURL("/profile?joined=1")
-  await expect(bob.getByRole("status").filter({ hasText: "You joined Dawn Patrol." })).toBeVisible()
+  // T-112: first-squad invite join continues through optional avatar (Step 3 of 4) and notifications (Step 4 of 4) to Today.
+  await expect(bob).toHaveURL(/\/welcome\?setup=1&from=invite&step=avatar/)
+  await bob.getByRole("button", { name: "Skip for now" }).click()
+  await expect(bob).toHaveURL(/\/welcome\?setup=1&from=invite&step=notifications/)
+  await bob.goto("/profile")
   const bobsList = bob.getByRole("list", { name: "Dawn Patrol members" })
-  await expect(bobsList.getByRole("listitem")).toHaveText([/^Alice\s*Admin$/, /^Bob \(you\)$/])
+  await expect(bobsList.locator('[data-slot="avatar"][aria-hidden="true"]')).toHaveCount(2)
+  await expect.poll(() => memberRows(bobsList)).toEqual(["Alice Admin", "Bob (you)"])
   await expect(bob.getByRole("button", { name: "Create invite link" })).toHaveCount(0) // members can't invite
   await expectPhoneRules(bob)
   await bob.screenshot({ path: shot("profile-member") })
 
   // Alice sees Bob too.
   await alice.reload()
-  await expect(alice.getByRole("list", { name: "Dawn Patrol members" }).getByRole("listitem")).toHaveText([/^Alice \(you\)\s*Admin$/, /^Bob$/])
+  const alicesList = alice.getByRole("list", { name: "Dawn Patrol members" })
+  await expect(alicesList.locator('[data-slot="avatar"][aria-hidden="true"]')).toHaveCount(2)
+  await expect.poll(() => memberRows(alicesList)).toEqual(["Alice (you) Admin", "Bob"])
 
   // Carol: signed in, but a fake link and a used-up link both fail with the same message, and she sees no squad.
   const carol = await personPage(browser, info)

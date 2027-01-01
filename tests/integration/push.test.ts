@@ -560,10 +560,64 @@ describe("push worker RPCs", () => {
     expect(raw).toMatchObject({ state: "send", body: "A squad member completed a task." })
   })
 
-  it("uses generic copy for a milestone event and excludes private check-in content", async () => {
+  /** The push text for one event by a member with this name. */
+  async function bodyOf(type: string, payload: Record<string, unknown>, handle = "Maya") {
+    const named = await admin.from("profiles").update({ handle }).eq("user_id", owner.id)
+    if (named.error) throw named.error
+    const delivery = await leased(1, type, payload)
+    const raw = await prepare(delivery.deliveryId, delivery.token)
+    expect(raw).toMatchObject({ state: "send", notification_id: delivery.notificationId })
+    expect(Object.keys(raw).sort()).toEqual(["body", "endpoint", "keys", "notification_id", "state"])
+    return raw.body as string
+  }
+
+  it("says who had a perfect day and who reached which check-in day, and nothing else (T-113)", async () => {
+    const extra = { xp: 100, streak: 12, slot_id: "workout", photo: true, shared: true, private_answer: "sensitive reflection" }
+    expect(await bodyOf("perfect_day", { day: 5, ...extra })).toBe("Maya had a perfect day.")
+    expect(await bodyOf("milestone_reached", { day: 25, ...extra })).toBe("Maya reached day 25.")
+    expect(await bodyOf("task_completed", { day: 5, ...extra })).toBe("Maya completed a task.")
+    for (const day of [1, 75]) expect(await bodyOf("milestone_reached", { day })).toBe(`Maya reached day ${day}.`)
+  })
+
+  it.each([
+    ["perfect_day", { day: 5 }, "had a perfect day."],
+    ["milestone_reached", { day: 25 }, "reached day 25."],
+  ])("cleans the name in a %s push exactly like a finished task's (T-113)", async (type, payload, action) => {
+    const long = "Maximiliana Konstantinopolitanskaya-Smith-Jones"
+    // A name of 40 characters at most, and not blank, is also the table's own rule. Look past it for the function's.
+    const past = async (handle: string) => {
+      const { deliveryId, token } = await leased(1, type, payload)
+      const out = psql(`begin; alter table public.profiles drop constraint profiles_handle_check; update public.profiles set handle = '${handle}' where user_id = '${owner.id}';
+        select 'body:' || (public.prepare_push_delivery('${deliveryId}', '${token}')->>'body'); rollback`)
+      return out.find((line) => line.startsWith("body:"))
+    }
+    expect(await past("   ")).toBe(`body:A squad member ${action}`)
+    expect(await past(long)).toBe(`body:${long.slice(0, 40)} ${action}`)
+
+    const names = [
+      ["\n\t", "A squad member"],
+      ["Open this now", "A squad member"],
+      ["Hey, please CLICK here", "A squad member"],
+      [long.slice(0, 40), long.slice(0, 40)],
+      ["Ma\nya\u0007  Lee", "Ma ya Lee"],
+    ]
+    for (const [handle, shown] of names) {
+      expect(await bodyOf(type, payload, handle), JSON.stringify(handle)).toBe(`${shown} ${action}`)
+      expect(await bodyOf("task_completed", { slot_id: "reading" }, handle), JSON.stringify(handle)).toBe(`${shown} completed a task.`)
+    }
+  })
+
+  it("stays generic for a check-in day that isn't a whole number from 1 to 75, and for every other event (T-113)", async () => {
+    for (const day of [0, 76, -1, 100, 7.5, null, "7; open this", "", "seven", [7], { n: 7 }]) expect(await bodyOf("milestone_reached", { day }), JSON.stringify(day)).toBe("New squad activity in LOCKED75.")
+    expect(await bodyOf("milestone_reached", {})).toBe("New squad activity in LOCKED75.")
+    const others: [string, Record<string, unknown>][] = [["day_missed", { day: 3, members: [{ user_id: owner.id, slots: ["workout"] }] }], ["member_joined", {}], ["goals_approved", { effective_week: 1 }]]
+    for (const [type, payload] of others) expect(await bodyOf(type, payload), type).toBe("New squad activity in LOCKED75.")
+  })
+
+  it("names the member for a milestone event and excludes private check-in content", async () => {
     const delivery = await leased(1, "milestone_reached", { day: 7, private_answer: "sensitive reflection" })
     const raw = await prepare(delivery.deliveryId, delivery.token)
-    expect(raw).toMatchObject({ state: "send", body: "New squad activity in LOCKED75." })
+    expect(raw).toMatchObject({ state: "send", body: "Maya reached day 7." })
     expect(JSON.stringify(raw)).not.toContain("sensitive reflection")
   })
 

@@ -3,14 +3,25 @@ import { NextResponse, type NextRequest } from "next/server"
 
 import { safeNext } from "@/lib/auth/redirect"
 import { isPublicPath } from "@/lib/auth/routes"
+import { hasSeenIntro, INTRO_SEEN_COOKIE, resolveIntroRedirect } from "@/lib/onboarding/state"
 import { isSupabaseConfigured, supabaseEnv } from "@/lib/supabase/env"
+
+const PUBLIC_ASSET_PATHS = new Set([
+  "/sw.js",
+  "/manifest.webmanifest",
+  "/icon-32.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/apple-icon.png",
+])
 
 /**
  * Runs before every page (Next.js 16 "proxy", formerly middleware). It refreshes the Supabase session cookie and keeps
  * signed-out visitors out of the app (D-018). Pages still check the user themselves; this is the first gate, not the only one.
  */
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/sw.js") return NextResponse.next()
+  if (PUBLIC_ASSET_PATHS.has(request.nextUrl.pathname)) return NextResponse.next()
   // Without a backend nothing can sign in or load data, so fail closed with a clear 503 instead of crashing every page
   // with a 500 (production incident 2026-12-12: the deployment had no Supabase settings). Only the static component
   // playground still renders. Nothing is bypassed: there is no session to check and no data to show.
@@ -43,6 +54,15 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
   const { pathname, search } = request.nextUrl
+
+  const introTarget = resolveIntroRedirect({
+    pathname,
+    hasUser: Boolean(user),
+    introSeen: hasSeenIntro(request.cookies.get(INTRO_SEEN_COOKIE)?.value),
+  })
+  if (introTarget) {
+    return redirectKeeping(request, response, sessionHeaders, introTarget)
+  }
 
   if (!user && !isPublicPath(pathname)) {
     return redirectKeeping(request, response, sessionHeaders, `/sign-in?next=${encodeURIComponent(pathname + search)}`)

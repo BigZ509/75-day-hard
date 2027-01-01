@@ -1,0 +1,90 @@
+/* The Camera Roll theme (T-110). Every color of the app is a token here, once for light and once for dark.
+   The token names come from Trophy UI's minimal theme (https://github.com/trophyso/ui, commit
+   bf4d489d84833a1408fecba58b971337ef949f23, apps/www/content/themes/trophy-minimal-theme.css, MIT License,
+   Copyright (c) 2026 Trophy, see THIRD_PARTY_NOTICES.md), so the copied components keep working. The values are ours.
+   Rules: surfaces are neutral so photos look true; the one accent is --pencil, a red grease pencil that marks only
+   perfect days, today, and the active tab. It is never a text color and never means an error. */
+:root {
+  --radius: 0.75rem;
+
+  --background: #f2f5f6;
+  --foreground: #14191c;
+  --card: #ffffff;
+  --card-foreground: #14191c;
+  --popover: #ffffff;
+  --popover-foreground: #14191c;
+
+  --primary: #14191c;
+  --primary-foreground: #f2f5f6;
+  --secondary: #dfe5e8;
+  --secondary-foreground: #14191c;
+  --muted: #dfe5e8; /* empty frames, placeholders, quiet surfaces */
+  --muted-foreground: #525d64; /* 6.2:1 on the page, 5.3:1 on --muted */
+  --accent: #d3dbdf; /* pressed and hovered surfaces */
+  --accent-foreground: #14191c;
+  /* Errors and deletes use an icon, a border and words, never red: red means a perfect day here. */
+  --destructive: #14191c;
+  --destructive-foreground: #f2f5f6;
+
+  --border: #cdd5d9;
+  --input: #7b868c; /* 3.7:1 on white, so a field is visible as a field */
+  --ring: #0a58c9;
+
+  --success: #14191c;
+  --success-foreground: #f2f5f6;
+  --warning: #f0c36a;
+  --warning-foreground: #14191c;
+  --info: #dfe5e8;
+  --info-foreground: #14191c;
+
+  --pencil: #dc2a1c; /* marks only, 4.3:1 on the page */
+
+  /* Retired amber (D-045). Old screens still use the names until they are restyled; new code must not. */
+  --brand: var(--pencil);
+  --brand-text: var(--foreground);
+
+  /* Quiet tints behind a dark numeral: only Trophy's podium on the playground uses them. */
+  --rank-1: #8a959b;
+  --rank-2: #a7b1b6;
+  --rank-3: #bcc5c9;
+}
+
+.dark {
+  --background: #242729;
+  --foreground: #f3f5f5;
+  --card: #2e3235;
+  --card-foreground: #f3f5f5;
+  --popover: #2e3235;
+  --popover-foreground: #f3f5f5;
+
+  --primary: #f3f5f5;
+  --primary-foreground: #1b1d1f;
+  --secondary: #34383b;
+  --secondary-foreground: #f3f5f5;
+  --muted: #34383b;
+  --muted-foreground: #b0b7bb; /* 7.4:1 on the page, 5.9:1 on --muted */
+  --accent: #41474b;
+  --accent-foreground: #f3f5f5;
+  --destructive: #f3f5f5;
+  --destructive-foreground: #1b1d1f;
+
+  --border: #444a4e;
+  --input: #848c90;
+  --ring: #8fc1ff;
+
+  --success: #f3f5f5;
+  --success-foreground: #1b1d1f;
+  --warning: #f0c36a;
+  --warning-foreground: #14191c;
+  --info: #34383b;
+  --info-foreground: #f3f5f5;
+
+  --pencil: #ff5745;
+  --brand: var(--pencil);
+  --brand-text: var(--foreground);
+
+  /* Trophy's numeral on the first block is dark in dark mode, so that block has to be light. */
+  --rank-1: #dfe4e6;
+  --rank-2: #a7b1b6;
+  --rank-3: #7d878c;
+}

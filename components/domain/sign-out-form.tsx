@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { InlineError } from "@/components/domain/inline-error"
 import { Button } from "@/components/ui/button"
 import { signOut } from "@/features/auth/actions"
 import { getBrowserTaskDraftStore } from "@/features/offline/drafts"
@@ -54,25 +54,23 @@ export function SignOutForm({ userId }: { userId: string }) {
   return (
     <form onSubmit={inspectDrafts} className="space-y-3">
       {confirmClear ? (
-        <Alert>
-          <AlertDescription>
-            You have unsent task drafts saved on this device. Signing out will delete them. Do you want to continue?
-          </AlertDescription>
-          <div className="mt-3 flex flex-col gap-2">
-            <Button type="button" variant="destructive" className="h-11" disabled={busy} onClick={clearAndSignOut}>
+        <div role="alert" className="bg-card space-y-4 rounded-2xl p-4">
+          <p>You have unsent task drafts saved on this device. Signing out will delete them. Do you want to continue?</p>
+          <div className="flex flex-col gap-2">
+            <Button type="button" variant="outline" disabled={busy} onClick={clearAndSignOut}>
               Delete drafts and sign out
             </Button>
-            <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => setConfirmClear(false)}>
+            <Button type="button" disabled={busy} onClick={() => setConfirmClear(false)}>
               Cancel and keep drafts
             </Button>
           </div>
-        </Alert>
+        </div>
       ) : (
-        <Button type="submit" variant="outline" className="h-11 w-full" disabled={busy}>
+        <Button type="submit" variant="outline" className="w-full" disabled={busy}>
           {busy ? "Checking drafts…" : "Sign out"}
         </Button>
       )}
-      {error ? <p role="alert" className="text-destructive text-sm">{error}</p> : null}
+      {error ? <InlineError>{error}</InlineError> : null}
     </form>
   )
 }

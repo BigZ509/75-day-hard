@@ -64,7 +64,7 @@ export function CheckInForm({ challengeId, day, label }: { challengeId: string; 
 
   return (
     <>
-      <form action={submit} className="space-y-4">
+      <form action={submit} className="space-y-5">
         <input type="hidden" name="challengeId" value={challengeId} />
         <input type="hidden" name="day" value={day} />
         {QUESTIONS.map((q) => (
@@ -83,7 +83,7 @@ export function CheckInForm({ challengeId, day, label }: { challengeId: string; 
           </div>
         ))}
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Photo (optional, private)</legend>
+          <legend className="text-sm font-semibold">Photo (optional, private)</legend>
           <PhotoProofField onChange={setPhoto} onPreparingChange={setPreparing} disabled={busy} />
         </fieldset>
         <p className="text-muted-foreground text-sm">Private to you, photo included. Your squad only sees that you reached this milestone. No XP.</p>
@@ -92,7 +92,7 @@ export function CheckInForm({ challengeId, day, label }: { challengeId: string; 
             <AlertDescription>{uploadError || state.error}</AlertDescription>
           </Alert>
         ) : null}
-        <Button type="submit" className="h-11 w-full" disabled={busy || preparing}>
+        <Button type="submit" className="w-full" disabled={busy || preparing}>
           {busy ? "Saving…" : preparing ? "Preparing photo…" : "Save check-in"}
         </Button>
       </form>

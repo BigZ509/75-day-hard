@@ -146,6 +146,40 @@ describe("Friends interactions", () => {
     expect(psql(`select body is null from public.feed_comments where id = '${id}'`)).toEqual(["t"])
   })
 
+  it("allows perfect days and milestones for active members only, and refuses every other event type (T-107)", async () => {
+    const special = async (type: string, actor: string | null = author.id) => {
+      const id = randomUUID()
+      const { error } = await admin.from("activity_events").insert({ id, type, group_id: groupId, actor_id: actor, event_key: `test-special:${id}`, payload: { day: 7 } })
+      expect(error).toBeNull()
+      return id
+    }
+    const perfect = await special("perfect_day")
+    const milestone = await special("milestone_reached")
+    for (const id of [perfect, milestone]) {
+      expect((await react(peer, id, "heart")).data).toMatchObject({ reaction_counts: { heart: 1 }, viewer_reaction: "heart" })
+      expect((await post(peer, id, "Well done!")).error).toBeNull()
+      expect((await comments(author, id)).data[0]).toMatchObject({ body: "Well done!", is_mine: false })
+      expect((await react(outsider, id, "heart")).error?.code).toBe("42501")
+      expect((await post(outsider, id, "Hello")).error?.code).toBe("42501")
+      expect((await comments(outsider, id)).error?.code).toBe("42501")
+      expect((await summary(outsider, [id])).data).toEqual([])
+    }
+    expect((await summary(peer, [perfect, milestone])).data).toHaveLength(2)
+
+    const formerMember = await signedInUser("interaction-former")
+    const joined = await admin.from("group_members").insert({ group_id: groupId, user_id: formerMember.id, status: "removed" })
+    expect(joined.error).toBeNull()
+    expect((await react(formerMember, perfect, "clap")).error?.code).toBe("42501")
+    expect((await summary(formerMember, [perfect])).data).toEqual([])
+
+    for (const id of [await special("day_missed", null), await special("member_joined"), await special("goals_approved")]) {
+      expect((await react(peer, id, "clap")).error?.code).toBe("42501")
+      expect((await post(peer, id, "Hello")).error?.code).toBe("42501")
+      expect((await comments(peer, id)).error?.code).toBe("42501")
+      expect((await summary(peer, [id])).data).toEqual([])
+    }
+  })
+
   it("enforces parent eligibility and denies strangers, removed members and arbitrary event IDs", async () => {
     const eventId = await completion()
     const foreignEventId = await completion(otherGroupId, outsider)

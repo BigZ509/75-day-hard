@@ -22,10 +22,10 @@ function query(result: Result, calls: string[], table: string) {
 
 const task = (day: number) => ({ id: `t${day}`, slot_id: "reading", track: "shared", xp: 10, evidence: ["book_title"], target: "x", minutes: null, locked_reason: null, status: "completed", day_index: day })
 
-function client(opts: { failing?: string; day?: number; ledger?: unknown[] } = {}) {
+function client(opts: { failing?: string; day?: number; ledger?: unknown[]; results?: unknown[]; goals?: unknown[] } = {}) {
   const calls: string[] = []
   const day = opts.day ?? 1
-  const tables: Record<string, unknown[]> = { point_ledger: opts.ledger ?? [], daily_tasks: [] }
+  const tables: Record<string, unknown[]> = { commitments: opts.goals ?? [], point_ledger: opts.ledger ?? [], daily_tasks: [], daily_results: opts.results ?? [] }
   return {
     calls,
     rpc: async () => ({ data: { day, today: "2026-12-19", tasks: day >= 1 && day <= 75 ? [task(day)] : [] }, error: null }),
@@ -66,5 +66,32 @@ describe("getTodayData", () => {
 
   it("shows the challenge as finished as soon as the database says day 76", async () => {
     expect(await getTodayData(client({ day: 76 }) as never, { ...ctx, today: "2027-02-24" } as ChallengeContext)).toMatchObject({ phase: "finished", tasks: [] })
+  })
+
+  it("throws when the member's photos or the squad's goals can't be read (T-110)", async () => {
+    await expect(getTodayData(client({ failing: "proof_photos" }) as never, ctx)).rejects.toThrow("network down")
+    await expect(getTodayData(client({ failing: "commitments" }) as never, ctx)).rejects.toThrow("network down")
+  })
+
+  it("asks for the member's own task photos only, and leaves the roll out for a squad of one (T-110)", async () => {
+    const fake = client()
+    const data = await getTodayData(fake as never, ctx)
+    expect(fake.calls).toEqual(expect.arrayContaining(["proof_photos.user_id=u1", "proof_photos.kind=task"]))
+    expect(data!.tasks[0]).toMatchObject({ photo: null, minute: null })
+    expect(data!.roll).toBeNull()
+  })
+
+  it("counts eight frames per approved member even when the page has a fallback rule set", async () => {
+    const fake = client({ goals: [{ user_id: "u1", effective_week: 1 }, { user_id: "u2", effective_week: 1 }] })
+    expect((await getTodayData(fake as never, ctx))!.roll).toEqual({ minutes: [], total: 16 })
+    expect(fake.calls).toContain("commitments.status=approved")
+  })
+
+  it("carries the member's own closed days only, so a late joiner isn't counted down for days before they joined (T-106)", async () => {
+    const results = [10, 11, 12].map((day) => ({ day_date: `2026-12-${day + 11}`, done: day === 11 ? 5 : 8, perfect: day !== 11, status: "final" }))
+    const fake = client({ day: 13, results })
+    const data = await getTodayData(fake as never, ctx)
+    expect(data!.closed).toEqual([{ perfect: true, done: 8 }, { perfect: false, done: 5 }, { perfect: true, done: 8 }])
+    expect(fake.calls.filter((c) => c.startsWith("daily_results."))).toEqual(["daily_results.challenge_id=c1", "daily_results.user_id=u1"])
   })
 })

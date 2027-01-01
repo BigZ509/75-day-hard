@@ -67,12 +67,16 @@ test("sign-in never sends people to another site, whatever ?next says", async ({
 test("a saved name stays in the field and after a reload (review R4)", async ({ page }) => {
   await signInThroughUi(page, testEmail("renamer"), "Alex", "/profile")
   const field = page.getByLabel("Your name")
+  await page.getByRole("button", { name: "Edit name" }).click() // the form lives in a drawer (T-105, D6)
   await expect(field).toHaveValue("Alex")
+  await expectPhoneRules(page)
   await field.fill("Alexandra")
   await page.getByRole("button", { name: "Save name" }).click()
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible()
   await expect(field).toHaveValue("Alexandra")
   await page.reload()
+  await expect(page.getByRole("region", { name: "Your profile" }).getByRole("heading", { name: "Alexandra" })).toBeVisible()
+  await page.getByRole("button", { name: "Edit name" }).click()
   await expect(page.getByLabel("Your name")).toHaveValue("Alexandra")
 })
 

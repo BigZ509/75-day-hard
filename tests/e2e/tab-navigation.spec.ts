@@ -26,7 +26,7 @@ test("switches tabs with the same navigation, title and usable content", async (
     { label: "Friends", path: "/friends", ready: main.getByText("No activity yet.").or(main.getByRole("list", { name: "Squad activity" })) },
     { label: "Ranks", path: "/rankings", ready: main.getByRole("navigation", { name: "Week" }) },
     { label: "Journey", path: "/journey", ready: main.getByRole("list", { name: "Challenge calendar" }) },
-    { label: "You", path: "/profile", ready: main.getByRole("heading", { name: "Profile", exact: true }) },
+    { label: "You", path: "/profile", ready: main.getByRole("region", { name: "Your profile" }) },
   ] as const
   const timings: { tab: string; visit: number; milliseconds: number }[] = []
   for (let visit = 1; visit <= (measure ? 5 : 1); visit++) {

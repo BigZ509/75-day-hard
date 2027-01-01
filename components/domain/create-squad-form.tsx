@@ -23,7 +23,6 @@ export function CreateSquadForm() {
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-invalid={Boolean(state.error)}
-          className="h-11 text-base"
         />
       </div>
       {state.error ? (
@@ -31,7 +30,7 @@ export function CreateSquadForm() {
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" className="h-11 w-full" disabled={pending}>
+      <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Creating…" : "Create squad"}
       </Button>
     </form>

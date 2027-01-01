@@ -44,3 +44,25 @@ export function finishChallengeFor(email: string): void {
     select private.close_due_days(${at(78, "02:00:00")}, ${challenge});`
   execFileSync("docker", ["exec", localDatabaseContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql], { encoding: "utf8" })
 }
+
+/**
+ * Gives this person a past: the challenge moves back so that `done.length` days are over, with that many of their eight
+ * tasks done on each day, and the closure runs for those days. Today is then the next day. One transaction, like
+ * finishChallengeFor. Seeds results only: no XP, evidence or photos.
+ */
+export function closePastDaysFor(email: string, done: number[]): void {
+  const days = done.length
+  const user = `(select id from auth.users where email = '${email.replace(/'/g, "''")}')`
+  const challenge = `(select c.id from public.challenges c join public.group_members m on m.group_id = c.group_id where m.user_id = ${user})`
+  const sql = `update public.commitments set approved_at = approved_at - interval '${days} days' where challenge_id = ${challenge};
+    update public.challenges set start_date = start_date - ${days} where id = ${challenge};
+    ${done
+      .map(
+        (count, i) => `select private.ensure_day_tasks(${challenge}, ${user}, ${i + 1});
+    update public.daily_tasks set status = 'completed', completed_at = now() where id in (
+      select id from public.daily_tasks where challenge_id = ${challenge} and user_id = ${user} and day_index = ${i + 1} order by slot_id limit ${Number(count)});`
+      )
+      .join("\n")}
+    select private.close_due_days(now(), ${challenge});`
+  execFileSync("docker", ["exec", localDatabaseContainer(), "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atc", sql], { encoding: "utf8" })
+}

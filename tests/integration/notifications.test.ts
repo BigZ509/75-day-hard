@@ -6,8 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import sampleChallenge from "@/docs/product/config/sample-challenge.json"
 
 import { getUnreadCount, getUnreadEventIds } from "@/features/notifications/queries"
+import { getCurrentSquad } from "@/features/squads/queries"
 
-import { admin, psql, signedInUser, type TestUser } from "./supabase"
+import { admin, anonClient, psql, signedInUser, type TestUser } from "./supabase"
 
 /**
  * M2 stage E: in-app notifications and live updates. alice is admin, bob and dave members, carol runs her own squad
@@ -149,10 +150,68 @@ describe("unread counts and markers at scale (review 18 R3)", () => {
     psql(`insert into public.activity_events (group_id, challenge_id, actor_id, type, payload, event_key, created_at)
           select '${groupId}', '${challengeId}', '${bob.id}', 'member_joined', '{}', 'bulk:${groupId}:' || i, now() - (150 - i) * interval '1 second'
           from generate_series(1, 150) i`)
-    expect(await getUnreadCount(alice.client)).toBe(150)
+    expect(await getUnreadCount(alice.client, groupId)).toBe(150)
     const { data: newest } = await alice.client.from("activity_events").select("id").eq("group_id", groupId).like("event_key", "bulk:%")
       .order("created_at", { ascending: false }).limit(50)
     const ids = newest!.map((e) => e.id as string)
     expect((await getUnreadEventIds(alice.client, ids)).size).toBe(50) // every one of the newest 50 is still marked
+  })
+})
+
+/** T-113 (R7): the number, the New markers and "Mark read" are about the squad on screen: the member's oldest active one. */
+describe("a member of two squads", () => {
+  let erin: TestUser, second: string
+  const event = async (squadId: string, key: string) => {
+    const { data, error } = await admin.from("activity_events").insert({ group_id: squadId, actor_id: bob.id, type: "member_joined", payload: {}, event_key: `two:${key}:${randomUUID()}` }).select("id").single()
+    if (error) throw error
+    return data.id as string
+  }
+  const unread = (squadId: string) => getUnreadCount(erin.client, squadId)
+  const markRead = (u: TestUser, squadId: string | null) => u.client.rpc("mark_squad_notifications_read", { p_group_id: squadId })
+
+  beforeAll(async () => {
+    erin = await signedInUser("erin")
+    second = await rpc(carol, "create_group", { p_name: "Second squad" })
+    await rpc(erin, "join_group", { p_token: await rpc(alice, "create_invite", { p_group_id: groupId }) })
+    await rpc(erin, "join_group", { p_token: await rpc(carol, "create_invite", { p_group_id: second }) })
+    await rpc(erin, "mark_notifications_read", {})
+  })
+
+  it("counts and marks one squad only, and leaves the other squad's activity unread", async () => {
+    const elsewhere = [await event(second, "b"), await event(second, "b"), await event(second, "b")]
+    expect((await getCurrentSquad(erin.client, erin.id))!.id).toBe(groupId) // Friends shows the first squad
+    expect([await unread(groupId), await unread(second)]).toEqual([0, 3]) // all read here: no number, nothing to mark
+
+    const here = await event(groupId, "a")
+    expect(await unread(groupId)).toBe(1)
+    expect([...(await getUnreadEventIds(erin.client, [here, ...elsewhere]))].sort()).toEqual([here, ...elsewhere].sort())
+    expect((await markRead(erin, groupId)).data).toBe(1)
+    expect([await unread(groupId), await unread(second)]).toEqual([0, 3])
+    expect([...(await getUnreadEventIds(erin.client, [here, ...elsewhere]))].sort()).toEqual(elsewhere.sort())
+  })
+
+  it("marks the caller's own notifications only, and refuses other people's squads, no squad, and signed-out callers", async () => {
+    await event(groupId, "a")
+    const alices = await getUnreadCount(alice.client, groupId)
+    expect(alices).toBeGreaterThan(0)
+    expect((await markRead(erin, groupId)).data).toBe(1)
+    expect(await getUnreadCount(alice.client, groupId)).toBe(alices)
+    for (const [who, squadId] of [[alice, second], [erin, randomUUID()], [erin, null]] as const) expect((await markRead(who, squadId)).error?.message).toBe("forbidden")
+    expect((await anonClient().rpc("mark_squad_notifications_read", { p_group_id: groupId })).error).not.toBeNull()
+  })
+
+  it("moves to the other squad once removed: its activity counts, and the old squad is refused and invisible", async () => {
+    await event(groupId, "a")
+    await admin.from("group_members").update({ status: "removed" }).eq("group_id", groupId).eq("user_id", erin.id)
+    expect((await getCurrentSquad(erin.client, erin.id))!.id).toBe(second)
+    expect([await unread(groupId), await unread(second)]).toEqual([0, 3])
+    expect((await markRead(erin, groupId)).error?.message).toBe("forbidden")
+    const old = await admin.from("notifications").select("id, activity_events!inner(group_id)").eq("recipient_id", erin.id).eq("activity_events.group_id", groupId).is("read_at", null)
+    expect(old.data).toHaveLength(1) // still there, untouched
+  })
+
+  it("marks everything for callers that name nothing, as before", async () => {
+    expect(await rpc(erin, "mark_notifications_read", {})).toBe(4)
+    expect(await unread(second)).toBe(0)
   })
 })

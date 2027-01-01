@@ -53,14 +53,41 @@ describe("tab reads", () => {
   })
 
   it("loads a regular Journey day without fetching goals or the end-of-challenge points ledger", async () => {
-    const { supabase, requests } = reads({ daily_results: [{ day_index: 1, perfect: true, status: "final" }], milestone_checkins: [] })
+    const { supabase, requests } = reads({
+      daily_results: [{ day_index: 1, day_date: "2026-10-01", perfect: true, status: "final" }],
+      milestone_checkins: [],
+      daily_tasks: [{ day_date: "2026-10-01", status: "completed" }, { day_date: "2026-10-02", status: "open" }],
+    })
     const data = await getJourneyData(supabase, { challenge, today: "2026-10-02", userId: "u1" })
     expect(data).toMatchObject({ day: 2, currentStreak: 1, canCheckInToday: false, recap: null })
-    expect(requests.map(({ table }) => table)).toEqual(["daily_results", "milestone_checkins"])
+    expect(requests.map(({ table }) => table)).toEqual(["daily_results", "milestone_checkins", "daily_tasks"])
+  })
+
+  it("shows today's finished day in the streak as Today does, and never a longest streak below it", async () => {
+    const days = ["2026-10-01", "2026-10-02", "2026-10-03"]
+    const { supabase } = reads({
+      daily_results: days.slice(0, 2).map((day_date, i) => ({ day_index: i + 1, day_date, done: 8, perfect: true, status: "final" })),
+      milestone_checkins: [],
+      daily_tasks: days.map((day_date) => ({ day_date, status: "completed" })),
+    })
+    const data = await getJourneyData(supabase, { challenge, today: "2026-10-03", userId: "u1" })
+    // Perfect days still count closed days only.
+    expect(data).toMatchObject({ day: 3, currentStreak: 3, streakProvisional: true, longestStreak: 3, perfectDays: 2, consistency: "2 of 2 perfect days" })
+  })
+
+  it("keeps the last streak after the challenge, however long ago it ended", async () => {
+    const { supabase } = reads({
+      daily_results: [{ day_index: 75, day_date: "2026-12-14", done: 8, perfect: true, status: "final" }],
+      milestone_checkins: [],
+      daily_tasks: [{ day_date: "2026-12-14", status: "completed" }],
+      point_ledger: [],
+    })
+    const data = await getJourneyData(supabase, { challenge, today: "2027-02-01", userId: "u1" })
+    expect(data).toMatchObject({ day: 76, currentStreak: 1, streakProvisional: false })
   })
 
   it("only looks for approved goals belonging to the signed-in member on an open milestone", async () => {
-    const { supabase, requests } = reads({ daily_results: [], milestone_checkins: [], commitments: { id: "approved" } })
+    const { supabase, requests } = reads({ daily_results: [], milestone_checkins: [], daily_tasks: [], commitments: { id: "approved" } })
     const data = await getJourneyData(supabase, { challenge, today: "2026-10-15", userId: "u1" })
     expect(data).toMatchObject({ day: 15, canCheckInToday: true })
     expect(requests.find(({ table }) => table === "commitments")).toEqual({
@@ -74,9 +101,39 @@ describe("tab reads", () => {
     const { supabase } = reads({
       daily_results: [{ day_index: 75, perfect: true, status: "final" }],
       milestone_checkins: [],
+      daily_tasks: [],
       point_ledger: [{ amount: 50 }, { amount: 30 }],
     })
     const data = await getJourneyData(supabase, { challenge, today: "2026-12-16", userId: "u1" })
     expect(data).toMatchObject({ day: 76, recap: { totalXp: 80, perfectDays: 1, final: true } })
+  })
+
+  it.each([
+    ["on day 1", 1, [1, 7], [2, 8]],
+    ["on day 2, after the first check-in day", 2, [], [0, 7]],
+    ["on day 60, a check-in day itself", 60, [60], [1, 2]],
+    ["on day 61, the day after one", 61, [], [0, 1]],
+    ["on day 75, the last one", 75, [75], [1, 1]],
+    ["on day 61, but had checked in on day 60", 61, [60], [1, 2]],
+  ])("counts check-ins out of the ones open to someone who joined %s (T-113)", async (_, first, done, expected) => {
+    const { supabase } = reads({
+      daily_results: Array.from({ length: 76 - first }, (_, i) => ({ day_index: first + i, done: 0, perfect: false, status: "final" })),
+      milestone_checkins: done.map((day_index) => ({ day_index, accomplishments: "", obstacle: "", progress: "", adjustment: "", photo_path: null })),
+      daily_tasks: [],
+      point_ledger: [],
+    })
+    const { recap } = (await getJourneyData(supabase, { challenge, today: "2026-12-16", userId: "u1" }))!
+    expect([recap!.checkIns, recap!.checkInDays]).toEqual(expected)
+  })
+
+  it("counts the final recap over the member's own closed days, 16 for someone who joined on day 60 (T-113)", async () => {
+    const { supabase } = reads({
+      daily_results: Array.from({ length: 16 }, (_, i) => ({ day_index: 60 + i, done: 8, perfect: i !== 3, status: "final" })),
+      milestone_checkins: [],
+      daily_tasks: [],
+      point_ledger: [],
+    })
+    const data = await getJourneyData(supabase, { challenge, today: "2026-12-16", userId: "u1" })
+    expect(data).toMatchObject({ consistency: "15 of 16 perfect days", recap: { perfectDays: 15, closedDays: 16 } })
   })
 })

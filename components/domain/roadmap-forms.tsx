@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { NativeSelect } from "@/components/domain/native-select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,7 +31,7 @@ export function RoadmapForm({
   action: Action
   label: string
   pendingLabel?: string
-  variant?: "default" | "outline" | "destructive"
+  variant?: "default" | "outline" | "secondary" | "destructive"
   resetOnSave?: boolean
   className?: string
   children?: React.ReactNode
@@ -64,23 +65,23 @@ export function RoadmapForm({
           </AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" variant={variant} className="h-11 w-full" disabled={pending}>
+      <Button type="submit" variant={variant} className="w-full" disabled={pending}>
         {pending ? pendingLabel : label}
       </Button>
     </form>
   )
 }
 
-/** A labelled field; `as="textarea"` for long text. Inputs are 44px tall with 16px text (no zoom on phones). */
+/** A labelled field; `as="textarea"` for long text. Fields have 16px text, so phones don't zoom in. */
 export function Field({ label, name, as, ...props }: { label: string; name: string; as?: "textarea" } & React.ComponentProps<"input">) {
   const id = React.useId()
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       {as === "textarea" ? (
-        <Textarea id={id} name={name} rows={3} maxLength={props.maxLength} defaultValue={props.defaultValue} placeholder={props.placeholder} className="min-h-11 text-base" />
+        <Textarea id={id} name={name} rows={3} maxLength={props.maxLength} defaultValue={props.defaultValue} placeholder={props.placeholder} />
       ) : (
-        <Input id={id} name={name} {...props} className="h-11 text-base" />
+        <Input id={id} name={name} {...props} />
       )}
     </div>
   )
@@ -102,19 +103,13 @@ export function TimeZoneSelect({ defaultValue }: { defaultValue?: string }) {
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>Time zone</Label>
-      <select
-        id={id}
-        name="time_zone"
-        value={picked ?? defaultValue ?? fallback}
-        onChange={(event) => setPicked(event.target.value)}
-        className="border-input bg-background focus-visible:ring-ring/50 h-11 w-full rounded-md border px-3 text-base focus-visible:ring-[3px] focus-visible:outline-none"
-      >
+      <NativeSelect id={id} name="time_zone" value={picked ?? defaultValue ?? fallback} onChange={(event) => setPicked(event.target.value)}>
         {options.map((zone) => (
           <option key={zone.id} value={zone.id}>
             {zone.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   )
 }
@@ -144,23 +139,23 @@ export function RoadmapDetailsForm({ action, values = {}, label }: { action: Act
   )
 }
 
-/** A destructive button that asks once more before it runs. */
+/** A button that deletes something. It looks quiet, and asks once more in words before it runs. */
 export function ConfirmAction({ action, id, label, confirmLabel }: { action: Action; id: string; label: string; confirmLabel: string }) {
   const [asking, setAsking] = React.useState(false)
   if (!asking) {
     return (
-      <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setAsking(true)}>
+      <Button type="button" variant="outline" className="w-full" onClick={() => setAsking(true)}>
         {label}
       </Button>
     )
   }
   return (
-    <div className="space-y-2 rounded-lg border p-3">
-      <p className="text-sm">{confirmLabel}</p>
+    <div className="bg-card space-y-3 rounded-2xl p-4">
+      <p>{confirmLabel}</p>
       <RoadmapForm action={action} label="Yes, delete" pendingLabel="Deleting…" variant="destructive" className="space-y-2">
         <input type="hidden" name="id" value={id} />
       </RoadmapForm>
-      <Button type="button" variant="ghost" className="h-11 w-full" onClick={() => setAsking(false)}>
+      <Button type="button" variant="ghost" className="w-full" onClick={() => setAsking(false)}>
         Cancel
       </Button>
     </div>

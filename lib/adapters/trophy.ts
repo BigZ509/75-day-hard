@@ -119,6 +119,25 @@ export function nextCheckIn(milestones: CheckInMilestone[], currentDay: number):
   return milestones.find((m) => m.achievedAt === null && m.day >= currentDay) ?? null
 }
 
+export interface CheckInRow {
+  day: number
+  /** "Today", "Tomorrow" or "In 3 days" */
+  when: string
+  isToday: boolean
+}
+
+/**
+ * Today's next check-in row (D-042), or null once the first check-in is done (the milestone card takes over) or when
+ * none are left.
+ */
+export function checkInRow(milestones: CheckInMilestone[], currentDay: number): CheckInRow | null {
+  if (milestones.some((m) => m.achievedAt !== null)) return null
+  const next = nextCheckIn(milestones, currentDay)
+  if (!next) return null
+  const days = next.day - currentDay
+  return { day: next.day, when: days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`, isToday: days === 0 }
+}
+
 /**
  * What Today's milestone card lists: every submitted check-in plus the next open one. Missed check-ins are left out
  * here (the full list is Journey's, T09), but they never hide later earned ones (review T-101 R2).

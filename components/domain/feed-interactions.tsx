@@ -1,8 +1,10 @@
 "use client"
 
-import { MessageSquare, Trash2 } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { CircleAlert, MessageCircle, SmilePlus, Trash2 } from "lucide-react"
+import { useContext, useEffect, useId, useRef, useState } from "react"
 
+import { Avatar } from "@/components/domain/avatar"
+import { PhotoViewerContext } from "@/components/domain/photo-viewer-context"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -17,6 +19,7 @@ import {
   FEED_REACTIONS,
   commentCharCount,
   previewReaction,
+  usedReactions,
   validateCommentBody,
   type FeedComment,
   type FeedInteractionSummary,
@@ -28,8 +31,18 @@ import { cn } from "@/lib/utils"
 
 interface FeedInteractionsProps {
   eventId: string
+  /** What the buttons are about, for screen readers: several cards on screen have the same buttons */
+  about: string
   initialSummary: FeedInteractionSummary
   timeZone: string
+  /** Puts the short form of the reactions on this photo (T-110) instead of all four in a row */
+  photo?: React.ReactNode
+  /** What the comment button does instead of opening the comments right here */
+  onComment?: () => void
+  /** Start with the comments open */
+  startOpen?: boolean
+  /** Space around the comments and errors when the photo above them reaches the screen's edges */
+  panelClassName?: string
 }
 
 function reactionStateKey(summary: FeedInteractionSummary): string {
@@ -40,7 +53,7 @@ function reactionStateKey(summary: FeedInteractionSummary): string {
   return `${summary.eventId}|${summary.commentCount}|${summary.viewerReaction ?? ""}|${counts}`
 }
 
-export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInteractionsProps) {
+export function FeedInteractions({ eventId, about, initialSummary, timeZone, photo, onComment, startOpen = false, panelClassName }: FeedInteractionsProps) {
   const panelId = useId()
   const [summary, setSummary] = useState<FeedInteractionSummary>(initialSummary)
   const [reactionError, setReactionError] = useState<string | null>(null)
@@ -83,7 +96,13 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
     }))
   }, [initialKey, initialSummary])
 
-  const [open, setOpen] = useState(false)
+  // The viewer and the feed can show the same photo: each tells the other what it knows.
+  const viewer = useContext(PhotoViewerContext)
+  useEffect(() => viewer?.remember(summary), [viewer, summary])
+
+  const [picking, setPicking] = useState(false)
+  const pickerButton = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(startOpen)
   const [loaded, setLoaded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -172,7 +191,15 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
     }
   }
 
+  const startOpenRef = useRef(startOpen)
+  useEffect(() => {
+    if (!startOpenRef.current) return
+    startOpenRef.current = false
+    void loadInitialComments()
+  })
+
   async function handleToggleComments() {
+    if (onComment) return onComment()
     const nextOpen = !open
     setOpen(nextOpen)
     if (nextOpen && !loaded && !loading) {
@@ -273,61 +300,122 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
     }
   }
 
+  const reactionButtons = FEED_REACTIONS.map(({ key, emoji, label }) => {
+    const count = summary.reactionCounts[key] ?? 0
+    const active = summary.viewerReaction === key
+    return (
+      <button
+        key={key}
+        type="button"
+        aria-pressed={active}
+        aria-label={count > 0 ? `${label}, ${count}` : label}
+        onClick={() => {
+          void handleReaction(key)
+          if (!photo) return
+          setPicking(false)
+          pickerButton.current?.focus()
+        }}
+        className={cn(
+          "focus-visible:ring-ring inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full px-2.5 focus-visible:ring-3 focus-visible:outline-none",
+          active ? "bg-primary text-primary-foreground font-semibold" : "bg-secondary text-secondary-foreground hover:bg-accent",
+        )}
+      >
+        <span aria-hidden="true">{emoji}</span>
+        {count > 0 ? <span className="text-sm tabular-nums">{count}</span> : null}
+      </button>
+    )
+  })
+  const used = usedReactions(summary)
+
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {FEED_REACTIONS.map(({ key, emoji, label }) => {
-          const count = summary.reactionCounts[key] ?? 0
-          const active = summary.viewerReaction === key
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={active}
-              aria-label={count > 0 ? `${label}, ${count}` : label}
-              onClick={() => handleReaction(key)}
-              className={cn(
-                "focus-visible:ring-ring inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none",
-                active
-                  ? "border-primary/50 bg-primary/10 text-foreground font-medium"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              <span aria-hidden="true">{emoji}</span>
-              {count > 0 ? <span className="tabular-nums">{count}</span> : null}
-            </button>
-          )
-        })}
-
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={handleToggleComments}
-          className="focus-visible:ring-ring border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+    <div role="group" aria-label={`Reactions: ${about}`} className="space-y-2">
+      {photo ? (
+        <div
+          data-picking={picking || undefined}
+          onKeyDown={(e) => {
+            if (!picking || e.key !== "Escape") return
+            setPicking(false)
+            pickerButton.current?.focus()
+          }}
+          className="@container relative"
         >
-          <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="tabular-nums">{commentLabel}</span>
-        </button>
-      </div>
+          {photo}
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1 *:pointer-events-auto">
+            <button
+              ref={pickerButton}
+              type="button"
+              aria-expanded={picking}
+              aria-controls={`${panelId}-picker`}
+              aria-label={used.length > 0 ? `React. ${used.map((r) => `${r.label} ${r.count}${r.mine ? ", yours" : ""}`).join("; ")}` : "React"}
+              onClick={() => setPicking(!picking)}
+              className={PHOTO_BUTTON}
+            >
+              {used.length === 0 ? <SmilePlus className="size-5" aria-hidden="true" /> : null}
+              {used.map((r) => (
+                <span key={r.key} aria-hidden="true" className={cn("inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5", r.mine && "bg-white text-black")}>
+                  {r.emoji}
+                  <span className="text-[13px]">{r.count}</span>
+                </span>
+              ))}
+            </button>
+            <button
+              type="button"
+              aria-expanded={onComment ? undefined : open}
+              aria-controls={onComment ? undefined : panelId}
+              aria-label={commentLabel}
+              onClick={handleToggleComments}
+              className={PHOTO_BUTTON}
+            >
+              <MessageCircle className="size-5" aria-hidden="true" />
+              {summary.commentCount > 0 ? <span className="text-[13px]">{summary.commentCount}</span> : null}
+            </button>
+          </div>
+          <div
+            id={`${panelId}-picker`}
+            hidden={!picking}
+            className="bg-background absolute bottom-13.5 left-1.5 rounded-3xl p-1.5"
+          >
+            <div className="grid grid-cols-2 gap-1 @min-[13rem]:grid-cols-4">{reactionButtons}</div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-1">
+          {reactionButtons}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={handleToggleComments}
+            className="focus-visible:ring-ring text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-semibold focus-visible:ring-3 focus-visible:outline-none"
+          >
+            <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
+            {/* The four reactions leave no room for the word on the smallest phones. */}
+            <span className="tabular-nums max-[350px]:sr-only">{commentLabel}</span>
+            {summary.commentCount > 0 ? (
+              <span aria-hidden="true" className="tabular-nums min-[351px]:hidden">
+                {summary.commentCount}
+              </span>
+            ) : null}
+          </button>
+        </div>
+      )}
 
-      {reactionError ? (
-        <p role="alert" className="text-destructive text-xs">
-          {reactionError}
-        </p>
-      ) : null}
+      {reactionError ? <FieldError className={panelClassName}>{reactionError}</FieldError> : null}
 
       {open ? (
-        <div id={panelId} className="border-border/70 bg-muted/30 space-y-3 rounded-md border p-3">
+        <div id={panelId} className={cn("space-y-3 pt-1", panelClassName)}>
           {loading ? (
             <p className="text-muted-foreground text-sm">Loading comments…</p>
           ) : null}
 
           {threadError ? (
             <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-destructive">{threadError}</span>
+              <span className="flex gap-2">
+                <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
+                {threadError}
+              </span>
               {!loaded ? (
-                <Button type="button" variant="outline" size="sm" className="h-11 px-4" disabled={loading} onClick={loadInitialComments}>
+                <Button type="button" variant="outline" size="sm" disabled={loading} onClick={loadInitialComments}>
                   Retry
                 </Button>
               ) : null}
@@ -339,36 +427,35 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
           ) : null}
 
           {comments.length > 0 ? (
-            <ul aria-label="Comments" className="divide-border/60 divide-y">
+            <ul aria-label="Comments" className="divide-y">
               {comments.map((comment) => (
-                <li key={comment.id} className="space-y-1 py-2 first:pt-0 last:pb-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-sm font-medium break-words">
-                        {comment.isMine ? "You" : comment.authorName}
-                      </span>
-                      <time
-                        dateTime={comment.createdAt}
-                        className="text-muted-foreground ml-2 text-xs tabular-nums"
-                      >
-                        {formatEventTime(comment.createdAt, timeZone)}
-                      </time>
-                    </div>
-                    {comment.canDelete ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label="Delete comment"
-                        disabled={deletingId !== null}
-                        onClick={() => handleDelete(comment.id)}
-                        className="text-muted-foreground hover:text-destructive min-h-11 min-w-11 shrink-0"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                    ) : null}
+                <li key={comment.id} className="flex items-start gap-2 py-2 first:pt-0 last:pb-0">
+                  <Avatar size="small" name={comment.authorName} avatar={comment.authorAvatar} />
+                  <div className="min-w-0 flex-1">
+                    <span className="font-semibold wrap-anywhere">
+                      {comment.isMine ? "You" : comment.authorName}
+                    </span>
+                    <time
+                      dateTime={comment.createdAt}
+                      className="text-muted-foreground ml-2 text-sm tabular-nums"
+                    >
+                      {formatEventTime(comment.createdAt, timeZone)}
+                    </time>
+                    <p className="wrap-anywhere whitespace-pre-wrap">{comment.body}</p>
                   </div>
-                  <p className="text-sm break-words whitespace-pre-wrap">{comment.body}</p>
+                  {comment.canDelete ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Delete comment"
+                      disabled={deletingId !== null}
+                      onClick={() => handleDelete(comment.id)}
+                      className="text-muted-foreground hover:text-foreground w-11 shrink-0 px-0"
+                    >
+                      <Trash2 className="size-4.5" aria-hidden="true" />
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -379,7 +466,7 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
               type="button"
               variant="outline"
               size="sm"
-              className="h-11 w-full"
+              className="w-full"
               disabled={loadingMore}
               onClick={handleLoadMore}
             >
@@ -404,23 +491,17 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
               aria-invalid={Boolean(submitError)}
             />
             {submitError ? (
-              <p role="alert" className="text-destructive text-xs">
-                {submitError}
-              </p>
+              <FieldError>{submitError}</FieldError>
             ) : null}
             <div className="flex items-center justify-between gap-2">
               <span
-                className={cn(
-                  "text-xs tabular-nums",
-                  charCount > COMMENT_MAX_LENGTH ? "text-destructive" : "text-muted-foreground",
-                )}
+                className={cn("text-sm tabular-nums", charCount > COMMENT_MAX_LENGTH ? "font-semibold" : "text-muted-foreground")}
               >
                 {charCount >= 400 ? `${charCount}/${COMMENT_MAX_LENGTH}` : ""}
               </span>
               <Button
                 type="submit"
                 size="sm"
-                className="min-h-11 px-4"
                 disabled={submitting || charCount === 0}
               >
                 {submitting ? "Posting…" : "Post"}
@@ -430,5 +511,18 @@ export function FeedInteractions({ eventId, initialSummary, timeZone }: FeedInte
         </div>
       ) : null}
     </div>
+  )
+}
+
+/** A round control on a photo: white on the same dark tone as `scrim`, readable on any picture. */
+const PHOTO_BUTTON =
+  "scrim before:hidden focus-visible:ring-ring inline-flex min-h-11 min-w-11 cursor-pointer flex-wrap items-center justify-center gap-x-0.5 rounded-full px-1.5 font-semibold tabular-nums focus-visible:ring-3 focus-visible:outline-none"
+
+function FieldError({ className, children }: { className?: string; children: string }) {
+  return (
+    <p role="alert" className={cn("flex gap-2 text-sm", className)}>
+      <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
+      {children}
+    </p>
   )
 }

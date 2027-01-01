@@ -55,21 +55,42 @@ test("Today follows the wireframe on real data: streak beside the day, XP once, 
   await expect(page.getByText("Mock data")).toHaveCount(0) // Today is real now
   const progress = page.getByRole("region", { name: "Challenge progress" })
   await expect(progress.getByText("Day 1 of 75")).toBeVisible()
-  await expect(progress.getByRole("status", { name: /^0 days? streak$/ })).toBeVisible() // Trophy StreakBadge
+  await expect(progress.getByText("Streak starts tonight")).toBeVisible() // no "0 days" on day 1 (T-105, D2)
+  await expect(progress.getByText("Finish all 8 to start your streak.")).toBeVisible()
   await expect(page.getByText(/^\d+\/\d+ XP$/)).toHaveCount(1)
   await expect(page.getByText("0/100 XP")).toBeVisible()
-  await expect(page.getByText("Today: 0/8 completed")).toBeVisible()
-  const card = page.getByLabel("Check-in milestones") // Trophy MilestoneCard
-  await expect(card.getByRole("list", { name: "Milestones" }).getByText(/^Day \d+:/)).toHaveText(["Day 1: Baseline"])
-  await expect(card.getByRole("button")).toHaveCount(0)
+  await expect(page.getByText("0 of 8 done", { exact: true })).toBeVisible()
+  // One tappable row leads to Journey, where today's check-in is open.
+  await expect(page.getByLabel("Check-in milestones")).toHaveCount(0)
+  const row = page.getByRole("link", { name: /^Check in now\s*Day 1 · Baseline · Today$/ })
+  await row.click()
+  await expect(page).toHaveURL("/journey")
+  await expect(page.getByRole("heading", { name: "Day 1 check-in: Baseline" })).toBeVisible()
+})
+
+test("Journey, Ranks and You open with a summary card about the member only (D-044)", async ({ page }) => {
+  const firstCard = () => page.locator("main > div > :nth-child(2)") // right below the page title
+  await page.goto("/journey")
+  const journey = page.getByRole("region", { name: "Journey summary" })
+  await expect(journey.getByRole("heading", { name: "Day 1 of 75" })).toBeVisible()
+  await expect(journey.getByText("Streak starts tonight")).toBeVisible()
+  await expect(journey.getByRole("progressbar", { name: "Challenge days elapsed" })).toHaveAttribute("aria-valuetext", "Day 1 of 75")
+  await expect(firstCard()).toHaveAttribute("aria-label", "Journey summary")
+
+  await page.goto("/rankings")
+  await expect(page.getByRole("region", { name: "Your ranking" })).toHaveText(/^Your week\s*1st\s*0 XP$/) // place and XP, nothing else
+  await expect(firstCard()).toHaveAttribute("aria-label", "Your ranking")
+
+  await page.goto("/profile")
+  await expect(page.getByRole("region", { name: "Your profile" }).getByText("Test squad · Day 1 of 75")).toBeVisible()
+  await expect(firstCard()).toHaveAttribute("aria-label", "Your profile")
 })
 
 test("Today photo tasks open by keyboard and return focus on dismissal", async ({ page }, info) => {
   await page.goto("/today")
-  const progress = page.getByRole("region", { name: "Challenge progress" })
-  await expect(progress.getByRole("progressbar", { name: "Challenge days elapsed" })).toHaveAttribute("aria-valuetext", "Day 1 of 75")
-  await expect(progress.getByRole("progressbar", { name: "Today's tasks completed" })).toHaveAttribute("aria-valuetext", "0 of 8 completed")
-  const tasks = page.getByRole("region", { name: "Shared commitments" })
+  await expect(page.getByRole("heading", { level: 1, name: "Day 1 of 75" })).toBeVisible()
+  const tasks = page.getByRole("list", { name: "Today's tasks" })
+  await expect(tasks.getByRole("listitem")).toHaveCount(8)
   await expect(tasks.getByRole("button", { name: /Photo required/ })).toHaveCount(2)
   const workout = tasks.getByRole("button", { name: /^Workout/ })
   await expect(workout).toBeInViewport({ ratio: 1 })
@@ -79,13 +100,13 @@ test("Today photo tasks open by keyboard and return focus on dismissal", async (
   await page.keyboard.press("Enter")
   const dialog = page.getByRole("dialog", { name: "Workout" })
   await expect(dialog.getByRole("button", { name: "Take photo" })).toBeFocused()
-  await expect(dialog.getByRole("button", { name: "Submit photo" })).toBeDisabled()
-  await expect(dialog.getByText("Your squad can see this photo.")).toBeVisible()
+  await expect(dialog.getByRole("button", { name: "Submit for 20 XP" })).toBeDisabled()
+  await expect(dialog.getByRole("group", { name: "Who sees this photo?" }).getByRole("radio").first()).toBeChecked()
   await expectPhoneRules(page)
   await page.screenshot({ path: info.outputPath("choose.png") })
   await dialog.locator('input[aria-label="Choose photo"]').setInputFiles("tests/fixtures/not-an-image.jpg")
   await expect(dialog.getByText(/couldn't be read as a photo/)).toBeVisible()
-  await expect(dialog.getByRole("button", { name: "Submit photo" })).toBeDisabled()
+  await expect(dialog.getByRole("button", { name: "Submit for 20 XP" })).toBeDisabled()
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
   await expect(workout).toBeFocused()
@@ -151,13 +172,57 @@ test("tabs navigate and mark the current page", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Ranks" })).toBeVisible() // built in M2 stage C
 })
 
-test("the theme toggle switches light and dark", async ({ page }) => {
-  await page.goto("/today")
-  const toggle = page.getByRole("button", { name: /Switch to light theme/ })
-  await toggle.click()
+test("the tab bar is opaque, its active tab is readable amber, and You stays active below it (T-105, A2, D9)", async ({ page }) => {
+  for (const path of ["/roadmaps", "/challenge/rules", "/challenge/goals"]) {
+    await page.goto(path)
+    await expect(page.locator('nav[aria-label="Main"] [aria-current]'), path).toHaveText("You")
+  }
+  const alpha = await page.locator('nav[aria-label="Main"]').evaluate((nav) => {
+    const ctx = document.createElement("canvas").getContext("2d")!
+    ctx.fillStyle = getComputedStyle(nav).backgroundColor
+    ctx.fillRect(0, 0, 1, 1)
+    return ctx.getImageData(0, 0, 1, 1).data[3]
+  })
+  expect(alpha, "tab bar background alpha (255 is opaque)").toBe(255)
+  const [active] = await contrastOf(page, 'nav[aria-label="Main"] [aria-current]')
+  expect(active.ratio, "active tab text").toBeGreaterThanOrEqual(4.5)
+})
+
+test("the focus ring has at least 3:1 contrast on buttons and fields (T-105, A1)", async ({ page }) => {
+  await page.goto("/profile")
+  await page.getByRole("button", { name: "Sign out" }).focus()
+  await page.keyboard.press("Shift+Tab") // keyboard focus, so :focus-visible applies
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeFocused()
+  const ring = () =>
+    page.evaluate(() => {
+      const focused = document.activeElement!
+      const probe = document.createElement("span")
+      probe.id = "ring-probe"
+      probe.style.color = getComputedStyle(focused).getPropertyValue("--tw-ring-color")
+      focused.parentElement!.append(probe)
+    })
+  await ring()
+  expect((await contrastOf(page, "#ring-probe"))[0].ratio, "button ring").toBeGreaterThanOrEqual(3)
+  await page.getByRole("button", { name: "Edit name" }).click()
+  await page.getByLabel("Your name").focus()
+  await page.evaluate(() => document.getElementById("ring-probe")!.remove())
+  await ring()
+  expect((await contrastOf(page, "#ring-probe"))[0].ratio, "field ring").toBeGreaterThanOrEqual(3)
+})
+
+test("Appearance on You switches between light, dark and the system theme", async ({ page }, testInfo) => {
+  await page.goto("/profile")
+  const theme = page.getByRole("group", { name: "Theme" })
+  await expect(theme.getByRole("radio", { name: "System" })).toBeChecked()
+  await theme.getByRole("radio", { name: "Light" }).check()
   await expect(page.locator("html")).toHaveClass(/\blight\b/)
-  await page.getByRole("button", { name: /Switch to dark theme/ }).click()
+  await theme.getByRole("radio", { name: "Dark" }).check()
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
+  await page.reload()
+  await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked()
+  await theme.getByRole("radio", { name: "System" }).check()
+  await expect(page.locator("html")).toHaveClass(testInfo.project.use.colorScheme === "dark" ? /\bdark\b/ : /\blight\b/)
 })
 
 test("playground action button does something real", async ({ page }) => {

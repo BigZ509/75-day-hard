@@ -37,6 +37,7 @@ function toComment(row: Record<string, unknown>): FeedComment {
     body: String(row.body ?? ""),
     createdAt: String(row.created_at ?? ""),
     authorName: String(row.author_name ?? "A former member"),
+    authorAvatar: typeof row.author_avatar === "string" ? row.author_avatar : null,
     isMine: Boolean(row.is_mine),
     canDelete: Boolean(row.can_delete),
   }
